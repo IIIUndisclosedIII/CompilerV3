@@ -33,7 +33,7 @@
     <ClCompile Include="TokenStructures.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
-    <ClCompile Include="eval.cpp">
+    <ClCompile Include="Semantics.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
     <ClCompile Include="HigherSyntacticStructures.cpp">
@@ -53,7 +53,7 @@
     <ClInclude Include="classes.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="eval.h">
+    <ClInclude Include="Semantics.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
     <ClInclude Include="HigherSyntacticStructures.h">

@@ -18,7 +18,7 @@ std::vector<SingleExpressionOrMany> Hierarchy::SplitInfix(std::span<const IExpre
             continue;
 
         result.push_back(SingleExpressionOrMany{ nodes.subspan(start, i - start) });
-        result.push_back(SingleExpressionOrMany{ std::move(nodes[i]) });
+        result.push_back(SingleExpressionOrMany{ nodes[i] });
         start = i + 1;
     }
 
@@ -451,9 +451,3 @@ std::wstring ExpressionClumb<TT>::ToString() const
     return L"clump";
 }
 
-template<>
-WithExpression<IExpression>::WithExpression(Sequence<IExpression> body)
-    : m_body(std::move(body))
-{
-
-}

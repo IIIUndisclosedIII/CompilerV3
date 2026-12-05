@@ -1,5 +1,5 @@
 #include "Tokens.h"
-#include "PreParser.h"
+#include "TokenStructures.h"
 #include "Precedences.h"
 #include <iostream>
 #include <functional>
@@ -9,7 +9,7 @@
 #include <fstream>
 #include <ostream>
 #include <string>
-#include "Semantics.h"
+#include "ContextFreeSemantics.h"
 
 namespace fs = std::filesystem;
 
@@ -61,7 +61,7 @@ int main()
             std::wofstream hierchfile(HierarchyPath, std::ios::binary);
             hierchfile.write(hierch.data(), hierch.size());         
 
-            const auto semantics = Semantics::BuildSemantics(fileContent).ToString();
+            const auto semantics = nsContextFree::Semantics::BuildSemantics(fileContent).ToString();
             std::wofstream semanticFile(SemanticsPath, std::ios::binary);
             semanticFile.write(semantics.data(), semantics.size());         
           });

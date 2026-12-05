@@ -1,4 +1,4 @@
-#include "PreParser.h"
+#include "TokenStructures.h"
 
 
 std::wstring Structures::ParseToString(std::wstring_view text)

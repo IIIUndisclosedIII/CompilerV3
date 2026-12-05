@@ -130,7 +130,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="eval.cpp" />
+    <ClCompile Include="Semantics.cpp" />
     <ClCompile Include="HigherSyntacticStructures.cpp" />
     <ClCompile Include="Precedences.cpp" />
     <ClCompile Include="repl.cpp" />
@@ -141,7 +141,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="classes.h" />
-    <ClInclude Include="eval.h" />
+    <ClInclude Include="Semantics.h" />
     <ClInclude Include="HigherSyntacticStructures.h" />
     <ClInclude Include="Precedences.h" />
     <ClInclude Include="ContextFreeSemantics.h" />

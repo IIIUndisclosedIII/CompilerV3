@@ -26,7 +26,6 @@ public:
 		copy.m_offset += columnoffset;		
 		return copy;
 	}
-
 	SourceLocation WithNewLine() const
 	{
 		auto copy = *this;
@@ -35,7 +34,6 @@ public:
 		copy.m_offset++;
 		return copy;
 	}
-
 };
 
 class OpenList final

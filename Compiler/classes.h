@@ -15,18 +15,13 @@ auto reverse()
     else
     {
         using R = typename decltype(reverse<Ts...>())::type;
-        using Result = decltype(std::tuple_cat(
-            std::declval<R>(),
-            std::declval<std::tuple<T>>()
-        ));
-
+        using Result = decltype(std::tuple_cat(std::declval<R>(),std::declval<std::tuple<T>>()));
         return std::type_identity<Result>{};
     }
 }
 
 template<class... Ts>
 using reverse_t = typename decltype(reverse<Ts...>())::type;
-
 
 namespace std
 {

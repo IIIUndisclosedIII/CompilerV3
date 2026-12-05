@@ -11,7 +11,11 @@
 #include "HigherSyntacticStructures.h"
 
 
-class Identifier : public std::wstring {};
+class Identifier final : public std::wstring
+{
+public:
+    using std::wstring::wstring;
+};
 
 class InfixPlusOperator final {};
 class InfixMinusOperator final {};
@@ -243,6 +247,7 @@ public:
         }
         return c;
     }
+
     std::uint32_t GetErrorCount() const
     {
         if (Is<ExpressionHole>())
