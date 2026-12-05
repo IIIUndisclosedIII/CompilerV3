@@ -24,7 +24,7 @@ class invoke final
 {
 private:
 	invoke(TT invokable, std::vector<TT> args)
-		: m_invokeable(std::indirect<TT>::FromPtr(new TT(std::move(invokable))))
+		: m_invokeable(xtd::indirect<TT>::FromPtr(new TT(std::move(invokable))))
 		, m_arguments(std::move(args))
 	{
 	}
@@ -32,7 +32,7 @@ private:
 	std::wstring ToString() const;
 
 
-	std::indirect<TT> m_invokeable;
+	xtd::indirect<TT> m_invokeable;
 	std::vector<TT> m_arguments;
 
 public:
@@ -47,7 +47,7 @@ template<typename TT>
 class controlFlow final
 {
 private:
-	controlFlow(std::indirect<TT> condition, std::indirect<TT> trueCase)
+	controlFlow(xtd::indirect<TT> condition, xtd::indirect<TT> trueCase)
 		: m_condition(std::move(condition))
 		, m_trueCase(std::move(trueCase))
 	{
@@ -56,12 +56,12 @@ private:
 	std::wstring ToString() const;
 
 
-	std::indirect<TT> m_condition;
-	std::indirect<TT> m_trueCase;
+	xtd::indirect<TT> m_condition;
+	xtd::indirect<TT> m_trueCase;
 
 public:
 
-	static controlFlow<TT> FromParts(std::indirect<TT> condition, std::indirect<TT> trueCase)
+	static controlFlow<TT> FromParts(xtd::indirect<TT> condition, xtd::indirect<TT> trueCase)
 	{
 		return controlFlow<TT>(std::move(condition), std::move(trueCase));
 	}
@@ -73,14 +73,14 @@ template<typename TT>
 class declare final
 {
 public:
-	declare(std::indirect<TT> typeexpr, ref name)
+	declare(xtd::indirect<TT> typeexpr, ref name)
 		: m_type(std::move(typeexpr))
 		, m_name(std::move(name))
 	{
 	}
 
 public:
-	std::indirect<TT> m_type;
+	xtd::indirect<TT> m_type;
 	ref m_name;
 };
 
@@ -108,7 +108,7 @@ public:
 
 class ISemantics;
 
-template<typename TT> using TSemanticV = std::OneOf<controlFlow<TT>, ref,invoke<TT>,declare<TT>, lambda<TT>>;
+template<typename TT> using TSemanticV = xtd::OneOf<controlFlow<TT>, ref,invoke<TT>,declare<TT>, lambda<TT>>;
 
 class ISemantics : public TSemanticV<ISemantics>
 {

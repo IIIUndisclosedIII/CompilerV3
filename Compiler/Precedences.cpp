@@ -95,7 +95,7 @@ IExpression Hierarchy::FoldLeft(std::span<SingleExpressionOrMany> parts, FnNodeR
 
     auto sequence = Sequence<IExpression>::From(continuation(operand.ToSpan()),FoldLeft(parts.subspan(2), continuation));
 
-    return Invocation<IExpression>(std::indirect<IExpression>::FromValue(lit), std::move(sequence));
+    return Invocation<IExpression>(xtd::indirect<IExpression>::FromValue(lit), std::move(sequence));
 }
 
 IExpression Hierarchy::FoldRight(const std::span<SingleExpressionOrMany> parts, FnNodeReduction continuation)
@@ -119,7 +119,7 @@ IExpression Hierarchy::FoldRight(const std::span<SingleExpressionOrMany> parts, 
 
     auto sequence = Sequence<IExpression>::From(std::move(operand), FoldLeft(parts.subspan(2), continuation));
 
-    return Invocation(std::indirect<IExpression>::FromValue(literal), std::move(sequence));
+    return Invocation(xtd::indirect<IExpression>::FromValue(literal), std::move(sequence));
 
 }
 
@@ -131,7 +131,7 @@ IExpression Hierarchy::AssemblePostfix(std::span<std::span<const IExpression>> a
     auto literal = AssemblePostfix(all.subspan(0, all.size() - 1), continuation);
     auto sequence = Sequence<IExpression>::FromSingle(continuation(all.back()));
 
-    return Invocation<IExpression>(std::indirect<IExpression>::FromValue(literal), std::move(sequence));
+    return Invocation<IExpression>(xtd::indirect<IExpression>::FromValue(literal), std::move(sequence));
 }
 
 IExpression Hierarchy::AssembleDeclaration(std::span<std::span<const IExpression>>  all, FnNodeReduction continuation)
@@ -142,7 +142,7 @@ IExpression Hierarchy::AssembleDeclaration(std::span<std::span<const IExpression
     auto literal = continuation(all[0]);
     auto sequence = Sequence<IExpression>::FromSingle(continuation(all[1]));
 
-    return Invocation<IExpression>(std::indirect<IExpression>::FromValue(literal), std::move(sequence));
+    return Invocation<IExpression>(xtd::indirect<IExpression>::FromValue(literal), std::move(sequence));
 
 }
 
@@ -154,7 +154,7 @@ IExpression Hierarchy::AssemblePrefix(std::span<std::span<const IExpression>> al
     auto literal = AssemblePrefix(all.subspan(1, all.size() - 1), continuation);
     auto sequence = Sequence<IExpression>::FromSingle(continuation(all.front()));
 
-    return Invocation<IExpression>(std::indirect<IExpression>::FromValue(literal), std::move(sequence));
+    return Invocation<IExpression>(xtd::indirect<IExpression>::FromValue(literal), std::move(sequence));
 }
 
 IExpression Hierarchy::HierarchyBottom(std::span<const IExpression> span)
@@ -170,13 +170,13 @@ IExpression Hierarchy::HierarchyBottom(std::span<const IExpression> span)
 
 IExpression Hierarchy::HierarchyT2(const std::span<const IExpression> nodes)
 {
-    auto parts = SplitPrefix(nodes,&IExpression::Is<Literal, HOperator, TypeOperator, std::TypeCollection<ConstPrefixOperator, MaybePrefixOperator>>);
+    auto parts = SplitPrefix(nodes,&IExpression::Is<Literal, HOperator, TypeOperator, xtd::TypeCollection<ConstPrefixOperator, MaybePrefixOperator>>);
     return AssemblePrefix(parts, &HierarchyBottom);
 }
 
 IExpression Hierarchy::HierarchyT1(const std::span<const IExpression> nodes)
 {
-    auto parts = SplitInfix(nodes, &IExpression::Is<Literal, HOperator,TypeOperator, std::TypeCollection<AndTypeInfixOperator,OrTypeInfixOperator>>);
+    auto parts = SplitInfix(nodes, &IExpression::Is<Literal, HOperator,TypeOperator, xtd::TypeCollection<AndTypeInfixOperator,OrTypeInfixOperator>>);
     return FoldRight(parts, &HierarchyT2);
 }
 
@@ -220,14 +220,14 @@ IExpression Hierarchy::Hierarchy3(const std::span<const IExpression> nodes)
 IExpression Hierarchy::Hierarchy2(const std::span<const IExpression> nodes)
 {
     // * /
-    auto parts = SplitInfix(nodes, &IExpression::Is<Literal,HOperator,ValueOperator,std::TypeCollection<InfixMultOperator, InfixDivOperator>>);
+    auto parts = SplitInfix(nodes, &IExpression::Is<Literal,HOperator,ValueOperator,xtd::TypeCollection<InfixMultOperator, InfixDivOperator>>);
     return FoldRight(parts, Hierarchy3);
 }
 
 IExpression Hierarchy::Hierarchy1(const std::span<const IExpression> nodes)
 {
     // + -
-    auto parts = SplitInfix(nodes,  &IExpression::Is<Literal,HOperator,ValueOperator, std::TypeCollection<InfixPlusOperator, InfixDivOperator>>);
+    auto parts = SplitInfix(nodes,  &IExpression::Is<Literal,HOperator,ValueOperator, xtd::TypeCollection<InfixPlusOperator, InfixDivOperator>>);
     return FoldRight(parts, &Hierarchy2);
 }
 
@@ -335,8 +335,8 @@ FunctionLiteral<IExpression> Precedences::FromPreParser(const HssLambdaExpressio
 
 HIfExpression<IExpression> Precedences::FromPreParser(const HssIfExpression<HssExpression>& value)
 {
-    return HIfExpression<IExpression>(std::indirect<IExpression>::FromValue(IExpression(FromPreParser(value.condition))),
-                                      std::indirect<IExpression>::FromValue(IExpression(FromPreParser(value.trueCase))));
+    return HIfExpression<IExpression>(xtd::indirect<IExpression>::FromValue(IExpression(FromPreParser(value.condition))),
+                                      xtd::indirect<IExpression>::FromValue(IExpression(FromPreParser(value.trueCase))));
 }
 
 
@@ -367,7 +367,7 @@ const std::vector<IExpression>& UnorderedCollection<IExpression>::GetCollection(
 }
 
 template<>
-Invocation<IExpression>::Invocation(std::indirect<IExpression> lit, Sequence<IExpression> seq)
+Invocation<IExpression>::Invocation(xtd::indirect<IExpression> lit, Sequence<IExpression> seq)
     : m_literal(std::move(lit))
     , m_invocables(std::move(seq))
 {
@@ -432,7 +432,7 @@ ExpressionClumb<IExpression>::ExpressionClumb(std::vector<IExpression> m)
 }
 
 template<>
-HIfExpression<IExpression>::HIfExpression(std::indirect<IExpression> mif, std::indirect<IExpression> body)
+HIfExpression<IExpression>::HIfExpression(xtd::indirect<IExpression> mif, xtd::indirect<IExpression> body)
     : m_if(std::move(mif))
     , m_body(std::move(body))
 {

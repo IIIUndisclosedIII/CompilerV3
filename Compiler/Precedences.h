@@ -24,10 +24,10 @@ class InfixDivOperator final {};
 class InfixAssignOperator final{};
 class InfixDotOperator final{};
 class InfixAsOperator final {};
-class ValueOperator : public std::OneOf<InfixPlusOperator,InfixMinusOperator,InfixMultOperator,InfixDivOperator, InfixAssignOperator, InfixDotOperator,InfixAsOperator>
+class ValueOperator : public xtd::OneOf<InfixPlusOperator,InfixMinusOperator,InfixMultOperator,InfixDivOperator, InfixAssignOperator, InfixDotOperator,InfixAsOperator>
 {
     public:
-        using std::OneOf<InfixPlusOperator, InfixMinusOperator, InfixMultOperator, InfixDivOperator, InfixAssignOperator, InfixDotOperator,InfixAsOperator>::OneOf;
+        using xtd::OneOf<InfixPlusOperator, InfixMinusOperator, InfixMultOperator, InfixDivOperator, InfixAssignOperator, InfixDotOperator,InfixAsOperator>::OneOf;
 };
 
 class ConstPrefixOperator final { };
@@ -38,22 +38,22 @@ class AndTypeInfixOperator final
 { };
 class AccessTypeInfixOperator final
 { };
-class TypeOperator final : public std::OneOf<ConstPrefixOperator, MaybePrefixOperator, OrTypeInfixOperator, AndTypeInfixOperator, AccessTypeInfixOperator>
+class TypeOperator final : public xtd::OneOf<ConstPrefixOperator, MaybePrefixOperator, OrTypeInfixOperator, AndTypeInfixOperator, AccessTypeInfixOperator>
 {
 public:
-    using std::OneOf<ConstPrefixOperator, MaybePrefixOperator, OrTypeInfixOperator, AndTypeInfixOperator, AccessTypeInfixOperator>::OneOf;
+    using xtd::OneOf<ConstPrefixOperator, MaybePrefixOperator, OrTypeInfixOperator, AndTypeInfixOperator, AccessTypeInfixOperator>::OneOf;
 };
 
-class HOperator : public std::OneOf<ValueOperator,TypeOperator>
+class HOperator : public xtd::OneOf<ValueOperator,TypeOperator>
 {
 public:
-    using std::OneOf<ValueOperator, TypeOperator>::OneOf;
+    using xtd::OneOf<ValueOperator, TypeOperator>::OneOf;
 };
 
-class Literal : public std::OneOf<Identifier, HOperator>
+class Literal : public xtd::OneOf<Identifier, HOperator>
 {
 public:
-    using std::OneOf<Identifier, HOperator>::OneOf;
+    using xtd::OneOf<Identifier, HOperator>::OneOf;
     std::wstring ToString() const;
 };
 
@@ -132,7 +132,7 @@ template<class TExpression>
 class Declaration
 {
 public:
-    std::indirect<TExpression> m_typeExpression;
+    xtd::indirect<TExpression> m_typeExpression;
     Literal m_name;
 public:
 
@@ -167,7 +167,7 @@ private:
 template<typename TExpression> class Invocation
 {
 public:
-    Invocation(std::indirect<TExpression> lit, Sequence<TExpression> seq);
+    Invocation(xtd::indirect<TExpression> lit, Sequence<TExpression> seq);
 
     std::wstring ToString() const;
 
@@ -175,7 +175,7 @@ public:
     const Sequence<TExpression>& GetSequence() const;
 
 private:
-    std::indirect<TExpression> m_literal;
+    xtd::indirect<TExpression> m_literal;
     Sequence<TExpression> m_invocables;
 
 };
@@ -203,28 +203,27 @@ class HIfExpression
 {
 public:
 
-    explicit HIfExpression(std::indirect<TT> mif, std::indirect<TT> body);
+    explicit HIfExpression(xtd::indirect<TT> mif, xtd::indirect<TT> body);
     std::wstring ToString() const;
 
 
 public:
-    std::indirect<TT> m_if;
-    std::indirect<TT> m_body;
+    xtd::indirect<TT> m_if;
+    xtd::indirect<TT> m_body;
 };
 
-class IExpression : public std::OneOf
+class IExpression : public xtd::OneOf
                     <Sequence<IExpression>,
                      FunctionLiteral<IExpression>,
                      Declaration<IExpression>,
                      UnorderedCollection<IExpression>,
                      Invocation<IExpression>,
-                     ExpressionHole,
-                     Literal,
+                     ExpressionHole,Literal,
                      HIfExpression<IExpression>,
                      ExpressionClumb<IExpression>>
 {
 public:
-    using std::OneOf<Sequence<IExpression>,
+    using xtd::OneOf<Sequence<IExpression>,
                        FunctionLiteral<IExpression>,
                        Declaration<IExpression>,
                        UnorderedCollection<IExpression>,

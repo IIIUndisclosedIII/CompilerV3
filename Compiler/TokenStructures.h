@@ -114,9 +114,9 @@ inline std::optional<T> Take(ConsumableSpan& s, auto&& fn)
 
 
 template<typename TExpression>
-struct ExpressionOrSeparator : std::OneOf<TExpression, Separator>
+struct ExpressionOrSeparator : xtd::OneOf<TExpression, Separator>
 {
-	using std::OneOf<TExpression, Separator>::OneOf;
+	using xtd::OneOf<TExpression, Separator>::OneOf;
 
 	bool IsSeparator() const
 	{
@@ -162,9 +162,9 @@ struct ExpressionOrSeparator : std::OneOf<TExpression, Separator>
 };
 
 template<typename TExpression>
-struct ExpressionOrEndStatement : std::OneOf<TExpression, EndStatemnet>
+struct ExpressionOrEndStatement : xtd::OneOf<TExpression, EndStatemnet>
 {
-	using std::OneOf<TExpression, EndStatemnet>::OneOf;
+	using xtd::OneOf<TExpression, EndStatemnet>::OneOf;
 
 	bool IsEndStatement() const
 	{
@@ -453,10 +453,10 @@ public:
 	}
 
 };
-class Value : public std::OneOf<Name, Operator>
+class Value : public xtd::OneOf<Name, Operator>
 {
 public:
-	using std::OneOf<Name, Operator>::OneOf;
+	using xtd::OneOf<Name, Operator>::OneOf;
 
 	static std::optional<Value> Read(ConsumableSpan& span)
 	{
@@ -481,7 +481,7 @@ public:
 template<class Expression>
 struct IfExpression
 {
-	std::indirect<Expression> m_condition;
+	xtd::indirect<Expression> m_condition;
 	Expression m_block;
 
 public:
@@ -520,7 +520,7 @@ public:
 		return IfExpression<Expression>::FromParts(*optExp, *optBlock);
 	}
 
-	IfExpression(std::indirect<Expression> t, Expression b)
+	IfExpression(xtd::indirect<Expression> t, Expression b)
 		: m_condition(std::move(t))
 		, m_block(std::move(b))
 	{
@@ -529,7 +529,7 @@ public:
 
 	static IfExpression<Expression> FromParts(Expression t, Expression b)
 	{
-		return IfExpression<Expression>(std::indirect<Expression>::FromValue(std::move(t)), std::move(b));
+		return IfExpression<Expression>(xtd::indirect<Expression>::FromValue(std::move(t)), std::move(b));
 	}
 
 	std::wstring ToString() const
@@ -541,7 +541,7 @@ public:
 
 
 template<class Expression> struct LeafExpression
-	: public std::OneOf<Value,
+	: public xtd::OneOf<Value,
 					ListExpression<Expression>,
 					BlockExpression<Expression>,
 					TupleExpression<Expression>,
@@ -550,7 +550,7 @@ template<class Expression> struct LeafExpression
 {
 public:
 
-	using std::OneOf<Value,
+	using xtd::OneOf<Value,
 		ListExpression<Expression>,
 		BlockExpression<Expression>,
 		TupleExpression<Expression>,

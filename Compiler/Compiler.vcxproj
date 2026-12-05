@@ -146,6 +146,7 @@
     <ClInclude Include="Precedences.h" />
     <ClInclude Include="ContextFreeSemantics.h" />
     <ClInclude Include="Tokens.h" />
+    <ClInclude Include="tools.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

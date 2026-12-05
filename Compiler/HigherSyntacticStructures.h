@@ -1,65 +1,10 @@
 #include "TokenStructures.h"
 #include "classes.h"
+#include "tools.h"
 
 class HssExpression;
 
-struct PreParserSpan
-{
-private:
-	std::stack<std::span<const LeafExpression<Expression>>> m_savepoints;
-	std::span<const LeafExpression<Expression>> m_span;
-
-public:
-
-	PreParserSpan(std::span<const LeafExpression<Expression>> s)
-		: m_span(s) {
-	}
-
-	auto CreateSavePoint()
-	{
-		m_savepoints.push(m_span);
-		return onDelete([span = m_span, &savepoints = m_savepoints]
-			{
-				if (savepoints.top().data() == span.data())
-				{
-					savepoints.pop();
-				}
-			});
-	};
-
-	void RestoreLastSavePoint()
-	{
-		m_span = m_savepoints.top();
-	}
-
-	void DeleteLastSavePoint()
-	{
-		m_savepoints.pop();
-	}
-
-	bool IsEmpty() const
-	{
-		return m_span.empty();
-	}
-
-	const LeafExpression<Expression>& Peek()
-	{
-		return m_span.front();
-	}
-
-	LeafExpression<Expression> Consume()
-	{
-		auto& s = m_span[0];
-		m_span = m_span.subspan(1);
-		return s;
-	}
-
-
-	static PreParserSpan FromSingle(LeafExpression<Expression> l)
-	{
-
-	}
-};
+using PreParserSpan = xtd::ConsumableSpan<LeafExpression<Expression>>;
 
 template<typename T>
 inline std::optional<T> Take(PreParserSpan& s)
@@ -287,10 +232,10 @@ public:
 
 
 template<class Exp>
-class HssLeafExpression : public std::OneOf<HssValue, HssListExpression<Exp>, HssBlockExpression<Exp>, HssTupleExpression<Exp>, HssIfExpression<Exp>, HssLambdaExpression<Exp>, HssDependentExpression<Exp>>
+class HssLeafExpression : public xtd::OneOf<HssValue, HssListExpression<Exp>, HssBlockExpression<Exp>, HssTupleExpression<Exp>, HssIfExpression<Exp>, HssLambdaExpression<Exp>, HssDependentExpression<Exp>>
 {
 public:
-	using std::OneOf<HssValue, HssListExpression<Exp>, HssBlockExpression<Exp>, HssTupleExpression<Exp>, HssIfExpression<Exp>, HssLambdaExpression<Exp>, HssDependentExpression<Exp>>::OneOf;
+	using xtd::OneOf<HssValue, HssListExpression<Exp>, HssBlockExpression<Exp>, HssTupleExpression<Exp>, HssIfExpression<Exp>, HssLambdaExpression<Exp>, HssDependentExpression<Exp>>::OneOf;
 
 public:
 	static std::optional<HssLeafExpression<Exp>> Read(PreParserSpan& input)
@@ -334,7 +279,6 @@ public:
 
 };
 
-
 class HssExpression
 {
 public:
@@ -377,11 +321,4 @@ public:
 
 	}
 };
-
-
-
-
-
-
-
 

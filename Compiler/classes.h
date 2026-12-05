@@ -23,7 +23,7 @@ auto reverse()
 template<class... Ts>
 using reverse_t = typename decltype(reverse<Ts...>())::type;
 
-namespace std
+namespace xtd
 {
     template<class... T> class TypeCollection {};
 
@@ -153,7 +153,7 @@ namespace std
 
         // Is: collection of alternatives
         template<class... Ts>
-        static constexpr bool _is(const auto* p,std::type_identity<std::TypeCollection<Ts...>>)
+        static constexpr bool _is(const auto* p,std::type_identity<xtd::TypeCollection<Ts...>>)
         {
             return ((std::get_if<Ts>(p) != nullptr) or ...);
         }

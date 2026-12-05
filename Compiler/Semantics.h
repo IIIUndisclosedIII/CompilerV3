@@ -51,14 +51,14 @@ class eref_type
 {
     public:
     Expression* m_parent = nullptr;
-    std::indirect<Expression> m_type;
+    xtd::indirect<Expression> m_type;
 };
 
 class borrowed_type
 {
 public:
     Expression* m_parent = nullptr;
-    std::indirect<Expression> m_type;
+    xtd::indirect<Expression> m_type;
 };
 
 class tuple
@@ -88,13 +88,13 @@ class lambda_value
 public:
     Expression* m_parent = nullptr;
     std::vector<Expression> m_parameters;
-    std::indirect<Expression> m_returnType;
+    xtd::indirect<Expression> m_returnType;
     std::vector<Expression> m_effects;
-    std::indirect<Expression> m_body;
+    xtd::indirect<Expression> m_body;
     std::vector<Expression> m_genericParameters;
 };
 
-using TValueExpressionBase = std::OneOf<u8_type, empty_type, unit_type,tuple, type_type, label_type, one_of, lambda_value, eref_type, borrowed_type>;
+using TValueExpressionBase = xtd::OneOf<u8_type, empty_type, unit_type,tuple, type_type, label_type, one_of, lambda_value, eref_type, borrowed_type>;
 
 class ValueExpression final : public TValueExpressionBase
 {
@@ -118,14 +118,14 @@ class ReturnInvokation final
 {
 public:
     Expression* m_parent = nullptr;
-    std::indirect<Expression> m_returnExpression;
+    xtd::indirect<Expression> m_returnExpression;
 };
 
 class TemplateInvokation final
 {
 public:
       Expression* m_parent = nullptr;
-      std::indirect<Expression> callable;
+      xtd::indirect<Expression> callable;
       std::vector<Expression> m_args;
 };
 
@@ -133,7 +133,7 @@ class NamedInvokation final
 {
 public:
     Expression* m_parent = nullptr;
-    std::indirect<Expression> callable;
+    xtd::indirect<Expression> callable;
     std::vector<Expression> m_args;
 };
 
@@ -141,19 +141,19 @@ class NamespaceAccessInvokation final
 {
 public:
     Expression* m_parent = nullptr;
-    std::indirect<Expression> left;
-    std::indirect<Expression> right;
+    xtd::indirect<Expression> left;
+    xtd::indirect<Expression> right;
 };
 
 class MemberLookupInvokation final
 {
 public:
     Expression* m_parent = nullptr;
-    std::indirect<Expression> left;
-    std::indirect<Expression> right;
+    xtd::indirect<Expression> left;
+    xtd::indirect<Expression> right;
 };
 
-using TInvokationBase = std::OneOf<ReturnInvokation, TemplateInvokation,NamedInvokation, NamespaceAccessInvokation, MemberLookupInvokation>;
+using TInvokationBase = xtd::OneOf<ReturnInvokation, TemplateInvokation,NamedInvokation, NamespaceAccessInvokation, MemberLookupInvokation>;
 
 class Invokation : public TInvokationBase
 {
@@ -183,14 +183,14 @@ class SideEffect final
 public:
     Expression* m_parent = nullptr;
     RefName m_variable;
-    std::indirect<Expression> m_resultType;
+    xtd::indirect<Expression> m_resultType;
 };
 
 class Declaration final
 {
     public:
     Expression* m_parent = nullptr;
-    std::indirect<Expression> m_typeExpression;
+    xtd::indirect<Expression> m_typeExpression;
     std::string m_name;
     bool m_isConstexpr = false;
     Expression GetDeclaredType() const;
@@ -214,21 +214,20 @@ class BrachingExpression final
 {
 public:
     Expression* m_parent = nullptr;
-    std::indirect<Expression> m_condition;
-    std::indirect<Expression> m_trueCase;
-    std::indirect<Expression> m_falseCase;
+    xtd::indirect<Expression> m_condition;
+    xtd::indirect<Expression> m_trueCase;
+    xtd::indirect<Expression> m_falseCase;
 };
 
-// A reduction command, not a value or a normal runtime invocation.
 class Eval final
 {
 public:
     Expression* m_parent = nullptr;
-    std::indirect<Expression> m_expression;
+    xtd::indirect<Expression> m_expression;
 };
 
 
-using TExpressionBaseType = std::OneOf<Declaration, Invokation,ValueExpression, SideEffect, RefName, BlockExpression,BrachingExpression, Eval>;
+using TExpressionBaseType = xtd::OneOf<Declaration, Invokation,ValueExpression, SideEffect, RefName, BlockExpression,BrachingExpression, Eval>;
 
 class Expression : public TExpressionBaseType
 {
@@ -659,7 +658,7 @@ inline bool tuple::IsValueTuple() const
 
 inline bool ValueExpression::IsTypeValue() const
 {
-    if (Is<std::TypeCollection<u8_type, empty_type, unit_type, type_type, label_type>>())
+    if (Is<xtd::TypeCollection<u8_type, empty_type, unit_type, type_type, label_type>>())
         return true;
 
     if (const auto* r = As<eref_type>())
@@ -697,10 +696,10 @@ inline bool ValueExpression::IsConstEvalType() const
 inline bool ValueExpression::IsConstExprReduced() const
 {
 
-    if (Is<std::TypeCollection<u8_type, empty_type, unit_type, type_type, label_type>>())
+    if (Is<xtd::TypeCollection<u8_type, empty_type, unit_type, type_type, label_type>>())
         return true;
 
-    if (Is<std::TypeCollection<eref_type, borrowed_type>>())
+    if (Is<xtd::TypeCollection<eref_type, borrowed_type>>())
         return IsTypeValue();
 
             
@@ -868,7 +867,6 @@ inline Expression::DeclarationRef Expression::FindRuntimeVariable(std::string_vi
     {
         if (const auto* l = scope.As<ValueExpression, lambda_value>())
         {
-            
             // Generic parameter expressions precede ordinary parameters.
             if (std::ranges::any_of(l->m_genericParameters, [&](const Expression& p) { return &p == child; }))
                 continue;
@@ -887,7 +885,7 @@ inline Expression::DeclarationRef Expression::FindRuntimeVariable(std::string_vi
 
             }
 
-            if (scope.Is<std::TypeCollection<BrachingExpression, Eval>>() or scope.As<Invokation, TemplateInvokation>() or scope.As<Invokation, NamespaceAccessInvokation>() or scope.As<Invokation, MemberLookupInvokation>())
+            if (scope.Is<xtd::TypeCollection<BrachingExpression, Eval>>() or scope.As<Invokation, TemplateInvokation>() or scope.As<Invokation, NamespaceAccessInvokation>() or scope.As<Invokation, MemberLookupInvokation>())
                continue;
 
 

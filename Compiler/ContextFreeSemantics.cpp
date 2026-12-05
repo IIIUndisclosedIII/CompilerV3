@@ -35,7 +35,7 @@ namespace nsContextFree
 
 	ISemantics FromHierarchy(const Declaration<IExpression>& seq)
 	{
-		declare<ISemantics> d(std::indirect<ISemantics>::FromValue(FromHierarchy(*seq.m_typeExpression)),*FromHierarchy(seq.m_name).As<ref>());
+		declare<ISemantics> d(xtd::indirect<ISemantics>::FromValue(FromHierarchy(*seq.m_typeExpression)),*FromHierarchy(seq.m_name).As<ref>());
 	
 		return ISemantics(d);
 	}
@@ -68,8 +68,8 @@ namespace nsContextFree
 		auto a = FromHierarchy(*hole.m_if);
 		auto b = FromHierarchy(*hole.m_body);
 
-		return ISemantics(controlFlow<ISemantics>::FromParts(std::indirect<ISemantics>::FromValue(a),
-															 std::indirect<ISemantics>::FromValue(b)));
+		return ISemantics(controlFlow<ISemantics>::FromParts(xtd::indirect<ISemantics>::FromValue(a),
+															 xtd::indirect<ISemantics>::FromValue(b)));
 	}
 
 	ISemantics FromHierarchy(const IExpression& expr)
