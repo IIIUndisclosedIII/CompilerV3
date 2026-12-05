@@ -1,0 +1,1238 @@
+#pragma once
+#include "classes.h"
+#include <algorithm>
+#include <functional>
+#include <generator>
+#include <optional>
+#include <ranges>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <vector>
+
+namespace nsExpression
+{
+
+class Expression;
+class Declaration;
+
+class u8_type
+{
+public:
+    Expression* m_parent = nullptr;
+};
+
+class empty_type
+{
+public:
+    Expression* m_parent = nullptr;
+};
+
+class unit_type
+{
+    public:
+    Expression* m_parent = nullptr;
+};
+
+class type_type
+{
+    public:
+    Expression* m_parent = nullptr;
+};
+
+class label_type
+{
+public:
+    Expression* m_parent = nullptr;
+};
+
+class eref_type
+{
+    public:
+    Expression* m_parent = nullptr;
+    std::indirect<Expression> m_type;
+};
+
+class borrowed_type
+{
+public:
+    Expression* m_parent = nullptr;
+    std::indirect<Expression> m_type;
+};
+
+class tuple
+{
+public:
+    Expression* m_parent = nullptr;
+    std::vector<Expression> m_entries;
+    static const Expression* GetEntryDeclaration(const Expression& entry);
+    std::optional<std::string> GetEntryName(std::size_t index) const;
+    const Expression* FindNamedEntry(std::string_view name) const;
+    bool IsNamedTuple() const;
+    bool IsTypeTuple() const;
+    bool IsValueTuple() const;
+    // Both layouts must already be reduced, fully named tuple types.
+    std::vector<std::size_t> MatchNamedLayout(const tuple& layout) const;
+};
+
+class one_of
+{
+public:
+    Expression* m_parent = nullptr;
+    std::vector<Expression> m_entries;
+};
+
+class lambda_value
+{
+public:
+    Expression* m_parent = nullptr;
+    std::vector<Expression> m_parameters;
+    std::indirect<Expression> m_returnType;
+    std::vector<Expression> m_effects;
+    std::indirect<Expression> m_body;
+    std::vector<Expression> m_genericParameters;
+};
+
+using TValueExpressionBase = std::OneOf<u8_type, empty_type, unit_type,tuple, type_type, label_type, one_of, lambda_value, eref_type, borrowed_type>;
+
+class ValueExpression final : public TValueExpressionBase
+{
+    public:
+    using TValueExpressionBase::OneOf;
+    bool IsTypeValue() const;
+    bool IsConstEvalType() const;
+    bool IsConstExprReduced() const;
+    Expression* GetParent() const
+    {
+        return Invoke([](const auto& value) { return value.m_parent; });
+    }
+    
+    void SetParent(Expression* parent)
+    {
+        Invoke([&](auto& value) { value.m_parent = parent; });
+    }
+};
+
+class ReturnInvokation final
+{
+public:
+    Expression* m_parent = nullptr;
+    std::indirect<Expression> m_returnExpression;
+};
+
+class TemplateInvokation final
+{
+public:
+      Expression* m_parent = nullptr;
+      std::indirect<Expression> callable;
+      std::vector<Expression> m_args;
+};
+
+class NamedInvokation final
+{
+public:
+    Expression* m_parent = nullptr;
+    std::indirect<Expression> callable;
+    std::vector<Expression> m_args;
+};
+
+class NamespaceAccessInvokation final
+{
+public:
+    Expression* m_parent = nullptr;
+    std::indirect<Expression> left;
+    std::indirect<Expression> right;
+};
+
+class MemberLookupInvokation final
+{
+public:
+    Expression* m_parent = nullptr;
+    std::indirect<Expression> left;
+    std::indirect<Expression> right;
+};
+
+using TInvokationBase = std::OneOf<ReturnInvokation, TemplateInvokation,NamedInvokation, NamespaceAccessInvokation, MemberLookupInvokation>;
+
+class Invokation : public TInvokationBase
+{
+public:
+    using TInvokationBase::OneOf;
+    Expression* GetParent() const
+    {
+        return Invoke([](const auto& value) { return value.m_parent; });
+    }
+
+    void SetParent(Expression* parent)
+    {
+        Invoke([&](auto& value) { value.m_parent = parent; });
+    }
+   
+};
+
+class RefName final : public std::string
+{
+public:
+    Expression* m_parent = nullptr;
+    using std::string::string;
+};
+
+class SideEffect final
+{
+public:
+    Expression* m_parent = nullptr;
+    RefName m_variable;
+    std::indirect<Expression> m_resultType;
+};
+
+class Declaration final
+{
+    public:
+    Expression* m_parent = nullptr;
+    std::indirect<Expression> m_typeExpression;
+    std::string m_name;
+    bool m_isConstexpr = false;
+    Expression GetDeclaredType() const;
+    const Expression& GetDefiningExpression() const;
+    bool IsParameter() const;
+    bool IsGenericParameter() const;
+    bool IsTypeVariable() const;
+    bool IsLabelVariable() const;
+    bool IsConstexpr() const;
+    bool IsRuntimeVariable() const;
+};
+
+class BlockExpression final
+{
+    public:
+        Expression* m_parent = nullptr;
+        std::vector<Expression> m_content;
+};
+
+class BrachingExpression final
+{
+public:
+    Expression* m_parent = nullptr;
+    std::indirect<Expression> m_condition;
+    std::indirect<Expression> m_trueCase;
+    std::indirect<Expression> m_falseCase;
+};
+
+// A reduction command, not a value or a normal runtime invocation.
+class Eval final
+{
+public:
+    Expression* m_parent = nullptr;
+    std::indirect<Expression> m_expression;
+};
+
+
+using TExpressionBaseType = std::OneOf<Declaration, Invokation,ValueExpression, SideEffect, RefName, BlockExpression,BrachingExpression, Eval>;
+
+class Expression : public TExpressionBaseType
+{
+public:
+    using TExpressionBaseType::OneOf;
+    using DeclarationRef = std::optional<std::reference_wrapper<const Expression>>;
+    using ExecutionPath = std::vector<const Expression*>;
+    using ExecutionPaths = std::vector<ExecutionPath>;
+
+    Expression* GetParent() const
+    {
+        return Invoke([](const auto& node) -> Expression*
+        {
+            using T = std::remove_cvref_t<decltype(node)>;
+            if constexpr (std::same_as<T, Invokation> || std::same_as<T, ValueExpression>)
+                return node.GetParent();
+    
+            else return node.m_parent;
+        });
+    
+    }
+
+    void SetParent(Expression* parent)
+    {
+         Invoke([&](auto& node)
+         {
+            using T = std::remove_cvref_t<decltype(node)>;
+            if constexpr (std::same_as<T, Invokation> || std::same_as<T, ValueExpression>)
+            {
+                node.SetParent(parent);
+            }
+            else
+            {
+                node.m_parent = parent;
+            }
+          });
+    }
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        if (auto* p = this->As<Declaration>())
+        {
+           co_yield *p->m_typeExpression;
+        }
+        else if (auto* p = this->As<Invokation, NamedInvokation>())
+        {
+            co_yield *p->callable;           
+            co_yield std::ranges::elements_of(p->m_args);
+        }
+        else if (auto* p = this->As<Invokation, TemplateInvokation>())
+        {
+            co_yield *p->callable;
+            co_yield std::ranges::elements_of(p->m_args);
+        }
+        else if (auto* p = this->As<Invokation, ReturnInvokation>())
+        {
+            co_yield *p->m_returnExpression;
+        }
+        else if (auto* p = this->As<Invokation, NamespaceAccessInvokation>())
+        {
+            co_yield *p->left;
+            co_yield *p->right;
+        }
+        else if (auto* p = this->As<Invokation, MemberLookupInvokation>())
+        {
+            co_yield *p->left; co_yield *p->right;
+        }
+        else if (auto* p = this->As<SideEffect>())
+        {
+            co_yield *p->m_resultType;            
+        }
+        else if (auto* p = this->As<BlockExpression>())
+        {
+            co_yield std::ranges::elements_of(p->m_content);
+        }
+        else if (auto* p = this->As<BrachingExpression>())
+        {
+            co_yield *p->m_condition;
+            co_yield *p->m_trueCase;
+            co_yield *p->m_falseCase;
+        }
+        else if (auto* p = this->As<Eval>())
+        {
+            co_yield *p->m_expression;
+        }
+        else if (auto* p = this->As<ValueExpression, eref_type>())
+        {
+            co_yield *p->m_type;
+        }
+        else if (auto* p = this->As<ValueExpression, borrowed_type>())
+        {
+            co_yield *p->m_type;
+        }
+        else if (auto* p = this->As<ValueExpression, tuple>())
+        {
+            for (auto& entry : p->m_entries)
+            {
+                co_yield entry;
+            }
+        }
+        else if (auto* p = this->As<ValueExpression, one_of>())
+        {
+            for (auto& entry : p->m_entries)
+            {
+                co_yield entry;
+            }
+        }
+        else if (auto* p = this->As<ValueExpression, lambda_value>())
+        {
+            for (auto& parameter : p->m_genericParameters)
+            {
+                co_yield parameter;
+            }
+
+            for (auto& parameter : p->m_parameters)
+            {
+                co_yield parameter;
+            }
+
+            co_yield *p->m_returnType;
+
+            for (auto& effect : p->m_effects)
+            {
+                co_yield effect;
+            }
+
+            co_yield *p->m_body;
+        }
+    }
+    
+    std::generator<Expression&> GetChildren()
+    {
+        if (auto* p = this->As<Declaration>())
+        {
+           co_yield *p->m_typeExpression;
+        }
+        else if (auto* p = this->As<Invokation, NamedInvokation>())
+        {
+            co_yield *p->callable;           
+            co_yield std::ranges::elements_of(p->m_args);
+        }
+        else if (auto* p = this->As<Invokation, TemplateInvokation>())
+        {
+            co_yield *p->callable;
+            co_yield std::ranges::elements_of(p->m_args);
+        }
+        else if (auto* p = this->As<Invokation, ReturnInvokation>())
+        {
+            co_yield *p->m_returnExpression;
+        }
+        else if (auto* p = this->As<Invokation, NamespaceAccessInvokation>())
+        {
+            co_yield *p->left;
+            co_yield *p->right;
+        }
+        else if (auto* p = this->As<Invokation, MemberLookupInvokation>())
+        {
+            co_yield *p->left; co_yield *p->right;
+        }
+        else if (auto* p = this->As<SideEffect>())
+        {
+            co_yield *p->m_resultType;            
+        }
+        else if (auto* p = this->As<BlockExpression>())
+        {
+            co_yield std::ranges::elements_of(p->m_content);
+        }
+        else if (auto* p = this->As<BrachingExpression>())
+        {
+            co_yield *p->m_condition;
+            co_yield *p->m_trueCase;
+            co_yield *p->m_falseCase;
+        }
+        else if (auto* p = this->As<Eval>())
+        {
+            co_yield *p->m_expression;
+        }
+        else if (auto* p = this->As<ValueExpression, eref_type>())
+        {
+            co_yield *p->m_type;
+        }
+        else if (auto* p = this->As<ValueExpression, borrowed_type>())
+        {
+            co_yield *p->m_type;
+        }
+        else if (auto* p = this->As<ValueExpression, tuple>())
+        {
+            for (auto& entry : p->m_entries)
+            {
+                co_yield entry;
+            }
+        }
+        else if (auto* p = this->As<ValueExpression, one_of>())
+        {
+            for (auto& entry : p->m_entries)
+            {
+                co_yield entry;
+            }
+        }
+        else if (auto* p = this->As<ValueExpression, lambda_value>())
+        {
+            for (auto& parameter : p->m_genericParameters)
+            {
+                co_yield parameter;
+            }
+
+            for (auto& parameter : p->m_parameters)
+            {
+                co_yield parameter;
+            }
+
+            co_yield *p->m_returnType;
+
+            for (auto& effect : p->m_effects)
+            {
+                co_yield effect;
+            }
+
+            co_yield *p->m_body;
+        }
+    }
+    
+    void LinkParents(Expression* parent = nullptr)
+    {
+        SetParent(parent);
+        if (auto* p = As<SideEffect>())
+        {
+            p->m_variable.m_parent = this;
+        }
+
+        for (auto& child : GetChildren())
+        {
+            child.LinkParents(this);
+        }
+    }
+    
+    std::generator<const Expression&> GetPathToRoot() const
+    {
+        for (auto* p = this; p; p = p->GetParent())
+        {
+            co_yield *p;
+        }
+    }
+
+    bool IsLambdaBoundary() const
+    {
+        return As<ValueExpression, lambda_value>() != nullptr;
+    }
+    
+    bool IsScopeBoundary() const
+    {
+        return As<BlockExpression>() || As<ValueExpression, tuple>() || IsLambdaBoundary();
+    }
+
+    std::generator<const Expression&> GetIntroducedDeclarations() const;
+    std::optional<DeclarationRef> FindConstexprVariable(std::string_view name) const;
+    DeclarationRef FindRuntimeVariable(std::string_view name) const;
+    
+    // Separate from lexical lookup: a value cannot capture external runtime storage implicitly. Its own lambda parameters/locals are still legal.
+    
+    void ValidateValueDependencies() const;
+    void ValidateReturnPlacement() const;
+    ExecutionPaths EnumeratePaths(ExecutionPaths paths = { {} }) const;
+    static bool HasReturned(const ExecutionPath& path)
+    {
+        return !path.empty() && path.back()->As<Invokation, ReturnInvokation>();
+    }
+    static ExecutionPaths TruncateAt(const ExecutionPaths& paths, const Expression& sentinel)
+    {
+        ExecutionPaths result;
+        for (const auto& path : paths)
+        {
+            auto end = std::ranges::find(path, &sentinel);
+            if (end != path.end())
+            {
+                result.emplace_back(path.begin(), end);
+            }
+        }
+        return result;
+    }
+    std::vector<const Expression*> GetReturnExitedBlocks() const;
+    // Structural comparison of already reduced type values only.
+    bool IsEquivalentTo(const Expression& other) const;    
+};
+
+
+template<class TSpecific>
+class ExpView
+{
+    using Owner = std::conditional_t<std::is_const_v<TSpecific>, const Expression, Expression>;
+    using Alternative = std::remove_const_t<TSpecific>;
+    Owner* m_expr;
+    explicit ExpView(Owner& expr) : m_expr(&expr) {}
+
+public:
+    static std::optional<ExpView> FromExpr(Owner& expr)
+    {
+        if (expr.template As<Alternative>()) return ExpView(expr);
+            return std::nullopt;
+    }
+    
+    static std::optional<ExpView> FromExpr(Owner&&) = delete;
+    static std::optional<ExpView> FromExpr(const Expression&&) requires (!std::is_const_v<TSpecific>) = delete;
+    
+    TSpecific& GetExpression()
+    {
+        return *m_expr->template As<Alternative>();
+    }
+
+    const Alternative& GetExpression() const { return *std::as_const(*m_expr).template As<Alternative>(); }};
+   
+inline const Expression* tuple::GetEntryDeclaration(const Expression& entry)
+{
+    if (entry.As<Declaration>())
+        return &entry;
+        
+    const auto* call = entry.As<Invokation, NamedInvokation>();
+        
+    if (!call || call->m_args.size() != 2)
+        return nullptr;
+        
+    const auto* name = call->callable->As<RefName>();
+
+    if (name && *name == "=" && call->m_args.front().As<Declaration>())
+        return &call->m_args.front();
+                
+    return nullptr;
+}
+
+inline std::optional<std::string> tuple::GetEntryName(std::size_t index) const
+{
+    if (const auto* d = GetEntryDeclaration(m_entries.at(index)))
+        return d->As<Declaration>()->m_name;
+            
+    return std::nullopt;
+}
+    
+inline const Expression* tuple::FindNamedEntry(std::string_view name) const
+{
+    const Expression* result = nullptr;
+    for (const auto& entry : m_entries)
+    {
+        if (const auto* d = GetEntryDeclaration(entry); d && d->As<Declaration>()->m_name == name)
+        {
+            if (result)
+                throw std::logic_error("Ambiguous tuple element name");
+                    
+                result = &entry;
+        }
+    }
+    
+    return result;
+}
+    
+inline bool tuple::IsNamedTuple() const
+{
+    return std::ranges::any_of(m_entries, [](const Expression& e) { return GetEntryDeclaration(e); });
+}
+    
+inline std::vector<std::size_t> tuple::MatchNamedLayout(const tuple& layout) const
+{
+    if (!IsTypeTuple() || !layout.IsTypeTuple())
+        throw std::logic_error("Named layout matching requires reduced tuple types");
+            
+    if (m_entries.size() != layout.m_entries.size())
+        throw std::logic_error("Named layout element count mismatch");
+        
+    // Validate both sides, including names absent from the other layout.
+        
+        for (const auto* t : { this, &layout })
+        {
+            for (const auto& entry : t->m_entries)
+            {
+                const auto* d = entry.As<Declaration>();
+                if (!d)
+                    throw std::logic_error("Named layout requires named entries");
+
+                (void)t->FindNamedEntry(d->m_name); // Detect duplicate names.
+            }
+        }
+        
+        std::vector<std::size_t> result;
+        
+        for (const auto& entry : layout.m_entries)
+        {
+            const auto& d = *entry.As<Declaration>();
+            const auto* actual = FindNamedEntry(d.m_name);
+            
+            if (!actual)
+                throw std::logic_error("Missing named layout element: " + d.m_name);
+            
+            if (!actual->As<Declaration>()->m_typeExpression->IsEquivalentTo(*d.m_typeExpression))
+                throw std::logic_error("Named layout element type mismatch: " + d.m_name);
+            result.push_back(static_cast<std::size_t>(actual - m_entries.data()));
+        }
+    
+        return result;
+    }
+    
+inline bool tuple::IsTypeTuple() const
+{
+    if (m_entries.empty())
+        return false; // Empty tuple classification deferred.
+            
+    return std::ranges::all_of(m_entries, [](const Expression& e)
+    {
+            const auto* d = e.As<Declaration>();
+            const auto* v = (d ? d->m_typeExpression.operator->() : &e)->As<ValueExpression>();
+            return v && v->IsTypeValue();
+    });
+}
+
+inline bool tuple::IsValueTuple() const
+{
+    // Not every non-type tuple is known to be a value (e.g. unresolved types).
+    if (m_entries.empty())
+        return false;
+            
+    return std::ranges::any_of(m_entries, [](const Expression& e)
+    {
+        if (e.As<Invokation, NamedInvokation>() && GetEntryDeclaration(e))
+            return true;
+
+        const auto* v = e.As<ValueExpression>();
+        return v && v->Is<lambda_value>();
+    });
+}
+
+inline bool ValueExpression::IsTypeValue() const
+{
+    if (Is<std::TypeCollection<u8_type, empty_type, unit_type, type_type, label_type>>())
+        return true;
+
+    if (const auto* r = As<eref_type>())
+        return r->m_type && r->m_type->As<ValueExpression>() && r->m_type->As<ValueExpression>()->IsTypeValue();
+
+    if (const auto* r = As<borrowed_type>())
+        return r->m_type && r->m_type->As<ValueExpression>() && r->m_type->As<ValueExpression>()->IsTypeValue();
+
+    if (const auto* t = As<tuple>())
+        return t->IsTypeTuple();
+        
+    if (const auto* u = As<one_of>())
+        return !u->m_entries.empty() && std::ranges::all_of(u->m_entries, [](const Expression& e) {const auto* v = e.As<ValueExpression>(); return v && v->IsTypeValue();});
+       
+    return false;
+}
+    
+inline bool ValueExpression::IsConstEvalType() const
+{
+    // Provisional interpretation: the metatype requires compile-time values.
+    // A structural type containing it is also compile-time-only here.
+
+    if (Is<type_type>())
+        return true;
+
+    if (const auto* t = As<tuple>(); t && t->IsTypeTuple())
+        return std::ranges::any_of(t->m_entries, [](const Expression& e) {const auto* d = e.As<Declaration>();
+            
+    return (d ? *d->m_typeExpression : e).As<ValueExpression>()->IsConstEvalType();});
+
+    // Disjunction rules are not decided; do not infer them from layout.
+    return false;
+}
+
+inline bool ValueExpression::IsConstExprReduced() const
+{
+
+    if (Is<std::TypeCollection<u8_type, empty_type, unit_type, type_type, label_type>>())
+        return true;
+
+    if (Is<std::TypeCollection<eref_type, borrowed_type>>())
+        return IsTypeValue();
+
+            
+    // Lambda bodies are unevaluated code; this says nothing about whether
+    // their dependencies are valid. ValidateValueDependencies is separate.
+
+        
+    if (Is<lambda_value>())
+        return true;
+
+    auto reduced = [](const Expression& e) {const auto* d = e.As<Declaration>();const auto* v = (d ? *d->m_typeExpression : e).As<ValueExpression>();return v && v->IsConstExprReduced();};
+
+    if (const auto* t = As<tuple>())
+        return !t->m_entries.empty() && std::ranges::all_of(t->m_entries, reduced);
+
+            
+    if (const auto* u = As<one_of>())
+        return IsTypeValue() && std::ranges::all_of(u->m_entries, reduced);
+        
+    return false;
+}
+
+
+inline Expression Declaration::GetDeclaredType() const
+{
+    return *m_typeExpression;
+}
+
+inline const Expression& Declaration::GetDefiningExpression() const
+{
+    const auto* call = m_parent ? m_parent->As<Invokation, NamedInvokation>() : (const NamedInvokation*)nullptr;
+
+    if (!call || call->m_args.size() != 2 || call->m_args[0].As<Declaration>() != this)
+        throw std::logic_error("Expected defining assignment");
+
+    const auto* name = call->callable->As<RefName>();
+
+    if (!name || *name != "=")
+        throw std::logic_error("Expected defining assignment operator");
+            
+    return call->m_args[1];
+}
+
+inline bool Declaration::IsParameter() const
+{
+    const auto* l = m_parent ? m_parent->As<ValueExpression, lambda_value>() : nullptr;
+    return l && std::ranges::any_of(l->m_parameters, [&](const Expression& e) { return e.As<Declaration>() == this; });
+}
+    
+inline bool Declaration::IsGenericParameter() const
+{
+    const auto* l = m_parent ? m_parent->As<ValueExpression, lambda_value>() : nullptr;
+    return l && std::ranges::any_of(l->m_genericParameters, [&](const Expression& e) { return e.As<Declaration>() == this; });
+}
+
+inline bool Declaration::IsTypeVariable() const
+{
+    const auto* v = m_typeExpression->As<ValueExpression>();
+
+    if (!v || !v->IsTypeValue())
+        throw std::logic_error("Declared type requires reduction");
+
+    return v->Is<type_type>();
+}
+
+inline bool Declaration::IsLabelVariable() const
+{
+    return m_typeExpression->As<ValueExpression, label_type>() != nullptr;
+}
+
+inline bool Declaration::IsConstexpr() const
+{
+    if (IsLabelVariable())
+        return false; // Preserve symbolic label distinction.        
+
+    return m_isConstexpr || IsGenericParameter() || IsTypeVariable();
+}
+
+
+inline bool Declaration::IsRuntimeVariable() const
+{
+    return !IsLabelVariable() && !IsConstexpr();
+}
+
+inline std::generator<const Expression&> Expression::GetIntroducedDeclarations() const
+{
+    
+    if (IsScopeBoundary() || As<BrachingExpression>() || As<Eval>() || As<Invokation, TemplateInvokation>() || As<ValueExpression>())
+        co_return;
+
+    // Member/namespace selectors are not lexical declaration sites.
+    if (As<Invokation, MemberLookupInvokation>() || As<Invokation, NamespaceAccessInvokation>()) 
+        co_return;
+           
+    for (const auto& child : GetChildren())
+    {
+        for (const auto& d : child.GetIntroducedDeclarations())
+        {
+            co_yield d;
+        }
+    }
+
+    if (As<Declaration>())
+        co_yield *this;
+}
+
+inline std::optional<Expression::DeclarationRef> Expression::FindConstexprVariable(std::string_view name) const
+{
+    auto consider = [&](const Expression& entry) -> std::optional<DeclarationRef>
+        {
+                for (const auto& d : entry.GetIntroducedDeclarations())
+                    {
+                        const auto* decl = d.As<Declaration>();
+                        
+                        if (decl->m_name != name || !decl->IsConstexpr())
+                            continue;
+
+                        return std::cref(d);                        
+                    }                    
+                    return std::nullopt;
+        };
+    for (const auto scope : GetPathToRoot())
+    {
+            if (const auto* l = scope.As<ValueExpression, lambda_value>())
+            {
+                for (const auto& p : l->m_genericParameters)
+                {
+                    if (const auto c = consider(p))
+                        return c;
+                }
+
+                for (const auto& p : l->m_parameters)
+                {
+                    if (const auto c = consider(p))
+                        return c;
+                }
+
+            }
+            else if (const auto* b = scope.As<BlockExpression>())
+            {
+                for (const auto& e : b->m_content)
+                {
+                    if (const auto c = consider(e))
+                        return c;
+                }
+            }
+            else if (const auto* t = scope.As<ValueExpression, tuple>())
+            {
+                for (const auto& e : t->m_entries)
+                {
+                    if (const auto c = consider(e))
+                        return c;
+                }
+            }
+
+    }       
+    return std::nullopt;
+}
+
+inline Expression::DeclarationRef Expression::FindRuntimeVariable(std::string_view name) const
+{
+    const Expression* child = this;
+
+    for (const auto scope : GetPathToRoot())
+    {
+        if (const auto* l = scope.As<ValueExpression, lambda_value>())
+        {
+            
+            // Generic parameter expressions precede ordinary parameters.
+            if (std::ranges::any_of(l->m_genericParameters, [&](const Expression& p) { return &p == child; }))
+                continue;
+
+            for (const auto& p : l->m_parameters)
+            {
+                if (&p == child) break;
+
+                if (const auto* d = p.As<Declaration>(); d && d->m_name == name && d->IsRuntimeVariable())
+                    return std::cref(p);
+
+            }
+            
+            // No lambda boundary here: lookup and dependency legality differ.
+            continue;
+
+            }
+
+            if (scope.Is<std::TypeCollection<BrachingExpression, Eval>>() or scope.As<Invokation, TemplateInvokation>() or scope.As<Invokation, NamespaceAccessInvokation>() or scope.As<Invokation, MemberLookupInvokation>())
+               continue;
+
+
+            for (const auto& entry : scope.GetChildren())
+            {
+                if (&entry == child)
+                    break;
+
+                for (const auto& d : entry.GetIntroducedDeclarations())
+                {
+                    if (const auto* decl = d.As<Declaration>(); decl->m_name == name && decl->IsRuntimeVariable())
+                        return std::cref(d);
+                }
+            }
+        }
+        
+        return std::nullopt;
+}
+
+inline void Expression::ValidateValueDependencies() const
+{
+    // Check each containing value separately; a nested lambda may not
+    // implicitly capture a runtime local even if the outer lambda owns it.
+    
+    auto check = [](const Expression& use, std::string_view name)
+    {
+            if (use.FindConstexprVariable(name)) return;
+                auto runtime = use.FindRuntimeVariable(name);
+
+            if (!runtime)
+                return; // Unresolved names are handled by later name resolution.
+                
+            const auto* declaration = &runtime->get();
+            
+            for (auto* owner = use.GetParent(); owner; owner = owner->GetParent())
+            
+            {
+            
+                if (!owner->As<ValueExpression>()) continue;
+                
+                bool inside = false;
+                
+                for (auto* p = declaration->GetParent(); p; p = p->GetParent())
+                
+                    if (p == owner) { inside = true; break; }
+                    
+                if (!inside) throw std::logic_error("Value depends on external runtime variable: " + std::string(name));
+                
+            }
+            
+        };
+        
+    if (const auto* name = As<RefName>()) check(*this, *name);
+    
+    if (const auto* effect = As<SideEffect>()) check(*this, effect->m_variable);
+    
+    for (const auto& child : GetChildren())
+    
+    {
+    
+        // Right-hand bare names in access expressions are selectors, not lexical references.
+        
+        if (const auto* p = As<Invokation, NamespaceAccessInvokation>(); p && &*p->right == &child && child.As<RefName>())
+        
+            continue;
+            
+        if (const auto* p = As<Invokation, MemberLookupInvokation>(); p && &*p->right == &child && child.As<RefName>())
+        
+            continue;
+            
+        child.ValidateValueDependencies();
+        
+    }
+    
+}
+
+inline void Expression::ValidateReturnPlacement() const
+
+{
+
+    if (As<Invokation, ReturnInvokation>())
+    
+    {
+    
+        bool insideLambda = false;
+        
+        for (auto* p = GetParent(); p; p = p->GetParent())
+        
+        {
+        
+            if (p->IsLambdaBoundary()) { insideLambda = true; break; }
+            
+            if (p->As<Invokation>() || p->As<Eval>())
+            
+                throw std::logic_error("Return interrupts an invocation or evaluation command");
+                
+        }
+        
+        if (!insideLambda) throw std::logic_error("Return outside callable");
+        
+    }
+    
+    for (const auto& child : GetChildren()) child.ValidateReturnPlacement();
+    
+}
+
+inline Expression::ExecutionPaths Expression::EnumeratePaths(ExecutionPaths paths) const
+
+{
+
+    if (std::ranges::all_of(paths, HasReturned)) return paths;
+    
+    // Source paths only. Neither compile-time reduction nor implicit
+    
+    // lifecycle operations are executed here.
+    
+    if (const auto* b = As<BrachingExpression>())
+    
+    {
+    
+        paths = b->m_condition->EnumeratePaths(std::move(paths));
+        
+        ExecutionPaths result, live;
+        
+        for (auto& path : paths) (HasReturned(path) ? result : live).push_back(std::move(path));
+        
+        if (!live.empty())
+        
+        {
+        
+            auto t = b->m_trueCase->EnumeratePaths(live);
+            
+            auto f = b->m_falseCase->EnumeratePaths(std::move(live));
+            
+            for (auto& p : t) result.push_back(std::move(p));
+            
+            for (auto& p : f) result.push_back(std::move(p));
+            
+        }
+        
+        paths = std::move(result);
+        
+    }
+    
+    else if (As<BlockExpression>() || As<Invokation, NamedInvokation>() || As<Invokation, ReturnInvokation>())
+    
+        for (const auto& child : GetChildren())
+        
+            paths = child.EnumeratePaths(std::move(paths));
+            
+    else if (const auto* t = As<ValueExpression, tuple>(); t && !t->IsTypeTuple())
+    
+        for (const auto& entry : t->m_entries)
+        
+            paths = entry.EnumeratePaths(std::move(paths));
+            
+    else if (const auto* m = As<Invokation, MemberLookupInvokation>())
+    
+        paths = m->left->EnumeratePaths(std::move(paths));
+
+
+    
+    // Eval, template application, namespace access, type syntax and lambda
+    
+    // literals are atomic until the reduction model is specified.
+                             for (auto& path : paths)
+    
+                                 if (!HasReturned(path)) path.push_back(this);
+                             
+
+                             
+                             return paths;
+                         }
+
+
+inline std::vector<const Expression*> Expression::GetReturnExitedBlocks() const
+
+{
+
+    if (!As<Invokation, ReturnInvokation>())
+    
+        throw std::logic_error("Expected return");
+
+
+    
+    ValidateReturnPlacement();
+
+
+    
+    std::vector<const Expression*> result;
+    
+    for (auto* p = GetParent(); p && !p->IsLambdaBoundary(); p = p->GetParent())
+    
+        if (p->As<BlockExpression>()) result.push_back(p);
+
+
+    
+    return result;
+    
+}
+
+inline bool Expression::IsEquivalentTo(const Expression& other) const
+
+{
+
+    const auto* a = As<ValueExpression>();
+    
+    const auto* b = other.As<ValueExpression>();
+
+
+    
+    if (!a || !b || !a->IsTypeValue() || !b->IsTypeValue())
+    
+        throw std::logic_error("Equivalence requires reduced type values");
+
+
+    
+    if (a->index() != b->index()) return false;
+
+
+    
+    if (const auto* r = a->As<eref_type>())
+    
+        return r->m_type->IsEquivalentTo(*b->As<eref_type>()->m_type);
+
+
+    
+    if (const auto* r = a->As<borrowed_type>())
+    
+        return r->m_type->IsEquivalentTo(*b->As<borrowed_type>()->m_type);
+
+
+    
+    if (const auto* t = a->As<tuple>())
+    
+    {
+    
+        const auto& r = b->As<tuple>()->m_entries;
+
+
+        
+        if (t->m_entries.size() != r.size()) return false;
+
+
+        
+        for (std::size_t i = 0; i < r.size(); ++i)
+        
+        {
+        
+            const auto& l = t->m_entries[i];
+            
+            const auto* ld = l.As<Declaration>();
+            
+            const auto* rd = r[i].As<Declaration>();
+            
+            if (bool(ld) != bool(rd) || (ld && ld->m_name != rd->m_name)) return false;
+            
+            if (!(ld ? *ld->m_typeExpression : l).IsEquivalentTo(rd ? *rd->m_typeExpression : r[i])) return false;
+            
+        }
+
+        
+        return true;
+        
+    }
+    
+    if (const auto* u = a->As<one_of>())
+    
+    {
+    
+        // Anonymous unions compare as sets of flattened alternatives.
+        
+        // Singleton union vs non-union remains distinct until normalization.
+        
+        auto flatten = [](auto&& self, const one_of& source,std::vector<const Expression*>& out) -> void
+        
+            {
+            
+                for (const auto& e : source.m_entries)
+                
+                {
+                
+                    if (const auto* nested = e.As<ValueExpression, one_of>()) self(self, *nested, out);
+                    
+                    else out.push_back(&e);
+                    
+                }
+                
+            };
+
+
+        
+        std::vector<const Expression*> lhs;
+        
+        std::vector<const Expression*> rhs;
+
+
+        
+        flatten(flatten, *u, lhs);
+        
+        flatten(flatten, *b->As<one_of>(), rhs);
+
+
+        
+        auto contained = [](const auto& l, const auto& r)
+        
+            {
+            
+                return std::ranges::all_of(l, [&](const Expression* e) {
+                
+                    return std::ranges::any_of(r, [&](const Expression* f) { return e->IsEquivalentTo(*f); });
+                    
+                    });
+                    
+            };
+            
+        return contained(lhs, rhs) && contained(rhs, lhs);
+        
+    }
+    
+    return true;
+    
+                     }
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
