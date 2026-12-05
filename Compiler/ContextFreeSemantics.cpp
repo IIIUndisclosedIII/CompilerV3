@@ -8,7 +8,7 @@ namespace nsContextFree
 		auto literal = FromHierarchy(incov.GetLiteral());
 		auto sequence = FromHierarchy(incov.GetSequence());
 
-		return ISemantics(invoke<ISemantics>(std::move(literal), std::move(sequence)));
+		return ISemantics(invoke<ISemantics>::FromParts(std::move(literal), std::move(sequence)));
 	}
 
 	std::vector<ISemantics> FromHierarchy(const Sequence<IExpression>& seq)
@@ -69,13 +69,16 @@ namespace nsContextFree
 		auto a = FromHierarchy(*hole.m_if);
 		auto b = FromHierarchy(*hole.m_body);
 
-		invoke<ISemantics> sema(ref(std::vector<ISemantics>{a, b}));
-		return ISemantics(sema);
+		return ISemantics(controlFlow<ISemantics>::FromParts(std::indirect<ISemantics>::FromValue(a),
+															 std::indirect<ISemantics>::FromValue(b)));
 	}
 
 	ISemantics FromHierarchy(const IExpression& expr)
 	{
-		return expr.Invoke([](const auto&& p) {return FromHierarchy(p); });
+		return expr.Invoke([](const auto&& p)
+			{
+				return FromHierarchy(p);
+			});
 	}
 
 	ISemantics Semantics::BuildSemantics(std::wstring_view text)
