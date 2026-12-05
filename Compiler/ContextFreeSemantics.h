@@ -63,7 +63,7 @@ public:
 
 	static controlFlow<TT> FromParts(std::indirect<TT> condition, std::indirect<TT> trueCase)
 	{
-		return invoke(std::move(condition), std::move(trueCase));
+		return controlFlow<TT>(std::move(condition), std::move(trueCase));
 	}
 };
 
@@ -84,9 +84,31 @@ public:
 	ref m_name;
 };
 
+
+template<typename TT>
+class lambda final
+{
+private:
+	std::vector<TT> m_args;
+	std::vector<TT> m_body;
+
+	lambda(std::vector<TT> args, std::vector<TT> body)
+		: m_args(args),
+		m_body(body)
+	{
+
+	}
+public:
+	static lambda<TT> FromParts(std::vector<TT> args, std::vector<TT> body)
+	{
+		return lambda<TT>(args, body);
+	}
+
+};
+
 class ISemantics;
 
-template<typename TT> using TSemanticV = std::OneOf<controlFlow<TT>, ref,invoke<TT>,declare<TT>>;
+template<typename TT> using TSemanticV = std::OneOf<controlFlow<TT>, ref,invoke<TT>,declare<TT>, lambda<TT>>;
 
 class ISemantics : public TSemanticV<ISemantics>
 {
