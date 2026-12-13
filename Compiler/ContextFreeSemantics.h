@@ -49,6 +49,15 @@ private:
 
 public:
 
+	const TT& GetInvokable() const
+	{
+		return *m_invokeable;
+	}
+
+	const std::vector<TT>& GetArguments() const
+	{
+		return m_arguments;
+	}
 	std::wstring ToString() const;
 	static invoke<TT> FromParts(TT invokable, std::vector<TT> args)
 	{
@@ -142,6 +151,13 @@ template<typename TT> using TSemanticV = xtd::OneOf<controlFlow<TT>, ref,invoke<
 class ISemantics : public TSemanticV<ISemantics>
 {
 public:
+	using TControlFlow = controlFlow<ISemantics>;
+	using TRef = ref;
+	using TInvoke = invoke<ISemantics>;
+	using TDeclar = declare<ISemantics>;
+	using TLambda = lambda<ISemantics>;
+	using TNumeric = numeric;
+
 	using TSemanticV<ISemantics>::OneOf;
 
 	std::wstring ToString() const;

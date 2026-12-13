@@ -10,11 +10,16 @@
 #include <string_view>
 #include <type_traits>
 #include <vector>
+#include "ContextFreeSemantics.h"
 
 namespace nsExpression
 {
 
+
+
+
 class Expression;
+
 class Declaration;
 class u8_type
 {
@@ -1055,6 +1060,53 @@ inline bool Expression::IsEquivalentTo(const Expression& other) const
 
 
 
+class Converions
+{
+    static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics& s)
+    {
+        return s.Invoke([](const auto& p) {return Converions::FromSemantics(p); });
+    }
+
+    static nsExpression::Expression FromControlFlow(const nsContextFree::ISemantics::TControlFlow& s)
+    {
+        s.m_condition;
+
+        s.m_trueCase;
+
+    }
+
+    static nsExpression::Expression FromControlFlow(const nsContextFree::ISemantics::TRef& s)
+    {
+
+    }
+
+    static nsExpression::Expression FromControlFlow(const nsContextFree::ISemantics::TInvoke& s)
+    {
+
+        s.m_invokeable;
+
+        s.m_arguments;
+
+    }
+    
+    static nsExpression::Expression FromControlFlow(const nsContextFree::ISemantics::TLambda& s)
+    {
+
+        s.m_args;
+
+        s.m_body;
+
+    }
+
+    static nsExpression::Expression FromControlFlow(const nsContextFree::ISemantics::TNumeric& s)
+    {
+
+    }
+
+
+
+
+};
 
 
 
