@@ -168,7 +168,11 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 			}
 
 		}
-
+		if (text.ReadFixed(L' ') or text.ReadFixed(L'\t'))
+		{
+			location = location.WithChars(1);
+			continue;
+		}
 		if (not once and not text.GetSavePoint().empty())
 		{
 			Out::Print(Info::Empty()

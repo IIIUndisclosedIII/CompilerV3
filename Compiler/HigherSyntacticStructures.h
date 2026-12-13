@@ -127,8 +127,6 @@ public:
 	}
 };
 
-
-
 template<class Exp>
 class HssBlockExpression final
 {
