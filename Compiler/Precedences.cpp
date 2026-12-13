@@ -274,28 +274,47 @@ Literal Precedences::FromPreParser(const HssValue& value)
     if (const Operator* o = value.m_value.As<Operator>())
     {
         if (auto* dot = o->As<OperatorDot>())
-            return HOperator();
+            return HOperator(ValueOperator(InfixDotOperator().WithSourceRange(dot->GetSourceRange())));
 
         if (auto* dot = o->As<OperatorAccess>())
-            return HOperator();
+            return HOperator(TypeOperator(AccessTypeInfixOperator().WithSourceRange(dot->GetSourceRange())));
 
         if (auto* dot = o->As<OperatorImpl>())
-            return HOperator();
+            return HOperator(); // ?? 
 
         if (auto* dot = o->As<OperatorMaybe>())
-            return HOperator();
+            return HOperator(TypeOperator(MaybePrefixOperator().WithSourceRange(dot->GetSourceRange())));
 
         if (auto* dot = o->As<OperatorEval>())
             return HOperator();
 
         if (auto* dot = o->As<OperatorWith>())
-            return HOperator();
+            return HOperator(ValueOperator(InfixWithOperator().WithSourceRange(dot->GetSourceRange())));
 
         if (auto* dot = o->As<OperatorAssign>())
-            return HOperator();
+            return HOperator(ValueOperator(InfixAssignOperator().WithSourceRange(dot->GetSourceRange())));
 
         if (auto* dot = o->As<OperatorTrash>())
-            return HOperator();
+            return HOperator(ValueOperator());
+
+        if (auto* dot = o->As<OperatorPlus>())
+            return HOperator(ValueOperator(InfixPlusOperator().WithSourceRange(dot->GetSourceRange())));
+
+        if (auto* dot = o->As<OperatorMinus>())
+            return HOperator(ValueOperator(InfixMinusOperator().WithSourceRange(dot->GetSourceRange())));
+
+        if (auto* dot = o->As<OperatorMult>())
+            return HOperator(ValueOperator(InfixMultOperator().WithSourceRange(dot->GetSourceRange())));
+
+        if (auto* dot = o->As<OperatorDiv>())
+            return HOperator(ValueOperator(InfixDivOperator().WithSourceRange(dot->GetSourceRange())));
+
+        if (auto* dot = o->As<OperatorOr>())
+            return HOperator(TypeOperator(OrTypeInfixOperator().WithSourceRange(dot->GetSourceRange())));
+
+        if (auto* dot = o->As<OperatorAnd>())
+            return HOperator(TypeOperator(AndTypeInfixOperator().WithSourceRange(dot->GetSourceRange())));
+
     }
 
     throw std::exception();

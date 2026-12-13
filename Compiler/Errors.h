@@ -89,7 +89,9 @@ inline constexpr Color COL_RuntimeName{ 1 };
 inline constexpr Color COL_CompileTimeOperator{ 2 };
 inline constexpr Color COL_RuntimeOperator{ 3 };
 inline constexpr Color COL_CompileTimeName{ 4 };
-inline constexpr Color COL_IMPLICITEMPTYNODE{ 5 };
+inline constexpr Color COL_Comment{ 5 };
+inline constexpr Color COL_BACKERROR{ 0 };
+
 
 
 class Info
@@ -188,7 +190,7 @@ public:
 	}
 	auto GetTo() const
 	{
-		return m_range.m_start.GetOffset();
+		return m_range.m_end.GetOffset();
 	}
 	auto GetColor() const
 	{
@@ -389,5 +391,6 @@ public:
 	{
 		m_logs.clear();
 		m_highlights.clear();
+		m_lowlights.clear();
 	}
 };

@@ -112,6 +112,63 @@ public:
 		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
+class OperatorPlus final
+{
+public:
+	xtd::SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"+";
+	}
+
+	xtd::SourceRange GetSourceRange() const
+	{
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
+	}
+};
+class OperatorMinus final
+{
+public:
+	xtd::SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"-";
+	}
+
+	xtd::SourceRange GetSourceRange() const
+	{
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
+	}
+};
+class OperatorMult final
+{
+public:
+	xtd::SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"*";
+	}
+
+	xtd::SourceRange GetSourceRange() const
+	{
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
+	}
+};
+class OperatorDiv final
+{
+public:
+	xtd::SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"/";
+	}
+
+	xtd::SourceRange GetSourceRange() const
+	{
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
+	}
+};
+
 class OperatorAccess final
 {
 public:
@@ -197,6 +254,34 @@ public:
 		return xtd::SourceRange::FromLocation(m_location).WithLength(5);
 	}
 };
+class OperatorOr final
+{
+public:
+	xtd::SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"or";
+	}
+
+	xtd::SourceRange GetSourceRange() const
+	{
+		return xtd::SourceRange::FromLocation(m_location).WithLength(5);
+	}
+};
+class OperatorAnd final
+{
+public:
+	xtd::SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"and";
+	}
+
+	xtd::SourceRange GetSourceRange() const
+	{
+		return xtd::SourceRange::FromLocation(m_location).WithLength(5);
+	}
+};
 
 class OperatorWith final
 {
@@ -213,7 +298,7 @@ public:
 	}
 };
 
-using TOperatorBaseType = xtd::OneOf<OperatorDot,OperatorAccess,OperatorImpl,OperatorMaybe,OperatorEval,OperatorWith,OperatorAssign,OperatorTrash>;
+using TOperatorBaseType = xtd::OneOf<OperatorDot,OperatorAccess,OperatorImpl,OperatorMaybe,OperatorEval,OperatorWith,OperatorAssign,OperatorTrash, OperatorPlus, OperatorMinus,OperatorMult,OperatorDiv, OperatorOr, OperatorAnd>;
 class Operator final : public TOperatorBaseType
 {
 public:
@@ -555,7 +640,7 @@ class Token final : public TTokenBase
 
 	bool IsCompileTimeOperator() const
 	{
-		return Is<Operator, xtd::TypeCollection<OperatorAccess, OperatorEval, OperatorMaybe>>();
+		return Is<Operator, xtd::TypeCollection<OperatorAccess, OperatorEval, OperatorMaybe, OperatorOr,OperatorAnd>>();
 	}
 
 	xtd::SourceRange GetSourceRange() const
@@ -607,7 +692,7 @@ public:
 	static void SubmitHighlights(std::span<const Token> source)
 	{
 		auto& o = Out::GetStandardOut();
-
+		
 		for (const auto& t : source)
 		{
 			o.AddHighlight(Highlight::Empty()
@@ -615,7 +700,8 @@ public:
 					t.IsCompileTimeOperator() ? COL_CompileTimeOperator :
 					t.Is<Name>() ? COL_RuntimeName :
 					t.Is<Operator>() ? COL_RuntimeOperator :
-					COL_Punctuation)
+					t.Is<xtd::TypeCollection<OpenRangeComment,CloseRangeComment,StartLineComment>>()
+					? COL_Comment : COL_Punctuation)
 				.WithLocation(t.GetSourceRange()));
 		}
 	}	

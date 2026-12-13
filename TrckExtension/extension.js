@@ -5,69 +5,77 @@ const path = require("path");
 const directory = "C:/Users/HP/Desktop/testing";
 const sourcePath = path.join(directory, "test.trck");
 const highlightPath = path.join(directory, "tklights.out");
+const lowlightPath = path.join(directory, "tklowlights.out");
 
 function activate(context)
 {
     console.log("Trck extension activated");
 
-  const colors = [
-    "#919191", // 0 Punctuation
-    "#dbe5ea", // 1 Runtime name
-    "#d36928", // 2 Compile-time operator
-    "#1b5c91", // 3 Runtime operator
-    "#DCDCAA", // 4 Compile-time name
-    "#F44747"  // 5 Implicit empty node
-];
+    const highlightStyles = [
+        { color: "#919191" }, // Punctuation
+        { color: "#dbe5ea" }, // Runtime name
+        { color: "#d36928" }, // Compile-time operator
+        { color: "#1b5c91" }, // Runtime operator
+        { color: "#DCDCAA" }, // Compile-time name
+        { color: "#F44747" }  // Implicit empty node
+    ];
 
-    const decorations = colors.map(color =>
-        vscode.window.createTextEditorDecorationType({
-            color: color
-        })
+    const lowlightStyles = [
+        {
+            backgroundColor: "rgba(255, 60, 60, 0.24)"
+        } // ExpressionClumb
+    ];
+
+    const highlights = highlightStyles.map(style =>
+        vscode.window.createTextEditorDecorationType(style)
     );
 
-    context.subscriptions.push(...decorations);
+    const lowlights = lowlightStyles.map(style =>
+        vscode.window.createTextEditorDecorationType(style)
+    );
+
+    context.subscriptions.push(...highlights, ...lowlights);
 
     function normalizePath(p)
     {
         return path.normalize(p).toLowerCase();
     }
 
-    function update(editor)
+    function isTrckEditor(editor)
     {
-        if (!editor || editor.document.languageId !== "trck")
-            return;
+        return editor &&
+            editor.document.languageId === "trck" &&
+            normalizePath(editor.document.fileName) ===
+            normalizePath(sourcePath);
+    }
 
-        if (normalizePath(editor.document.fileName) !==
-            normalizePath(sourcePath))
-            return;
-
-        let highlights;
+    function applyDecorations(editor, filePath, decorations)
+    {
+        let entries;
 
         try
         {
-            highlights = JSON.parse(
-                fs.readFileSync(highlightPath, "utf8")
+            entries = JSON.parse(
+                fs.readFileSync(filePath, "utf8")
                     .replace(/^\uFEFF/, "")
             );
 
-            if (!Array.isArray(highlights))
-                throw new Error("Expected an array of highlights");
-
-            console.log("Loaded highlights:", highlights.length);
+            if (!Array.isArray(entries))
+                throw new Error("Expected an array");
         }
         catch (error)
         {
-            console.error("Failed to load highlights:", error);
+            console.error("Failed to load:", filePath, error);
             return;
         }
 
-        const ranges = colors.map(() => []);
+        const ranges = decorations.map(() => []);
         const document = editor.document;
         const length = document.getText().length;
 
         let applied = 0;
 
-        for (const h of highlights)
+        for (const h of entries)
         {
             if (!Number.isInteger(h.from) ||
                 !Number.isInteger(h.to) ||
@@ -76,7 +84,7 @@ function activate(context)
                 h.to <= h.from ||
                 h.to > length ||
                 h.color < 0 ||
-                h.color >= colors.length)
+                h.color >= decorations.length)
                 continue;
 
             const range = new vscode.Range(
@@ -96,7 +104,16 @@ function activate(context)
             );
         }
 
-        console.log("Applied highlights:", applied);
+        console.log("Applied decorations:", filePath, applied);
+    }
+
+    function update(editor)
+    {
+        if (!isTrckEditor(editor))
+            return;
+
+        applyDecorations(editor, highlightPath, highlights);
+        applyDecorations(editor, lowlightPath, lowlights);
     }
 
     function updateAll()
@@ -105,9 +122,17 @@ function activate(context)
             update(editor);
     }
 
-    const watcher = vscode.workspace.createFileSystemWatcher(
-        new vscode.RelativePattern(directory, "tklights.out")
-    );
+    function clearDecorations(decorations)
+    {
+        for (const editor of vscode.window.visibleTextEditors)
+        {
+            if (!isTrckEditor(editor))
+                continue;
+
+            for (const decoration of decorations)
+                editor.setDecorations(decoration, []);
+        }
+    }
 
     let timer;
 
@@ -117,23 +142,26 @@ function activate(context)
         timer = setTimeout(updateAll, 100);
     }
 
-    function clearHighlights()
+    function watchOutput(fileName, decorations)
     {
-        for (const editor of vscode.window.visibleTextEditors)
-        {
-            for (const decoration of decorations)
-                editor.setDecorations(decoration, []);
-        }
+        const watcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(directory, fileName)
+        );
+
+        context.subscriptions.push(
+            watcher,
+            watcher.onDidCreate(scheduleUpdate),
+            watcher.onDidChange(scheduleUpdate),
+            watcher.onDidDelete(() =>
+                clearDecorations(decorations))
+        );
     }
 
+    watchOutput("tklights.out", highlights);
+    watchOutput("tklowlights.out", lowlights);
+
     context.subscriptions.push(
-        watcher,
-        watcher.onDidCreate(scheduleUpdate),
-        watcher.onDidChange(scheduleUpdate),
-        watcher.onDidDelete(clearHighlights),
-
         vscode.window.onDidChangeVisibleTextEditors(updateAll),
-
         {
             dispose: () => clearTimeout(timer)
         }

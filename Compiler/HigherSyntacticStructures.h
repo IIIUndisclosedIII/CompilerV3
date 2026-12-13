@@ -48,15 +48,18 @@ auto ParseLineWithEmptyNodes(std::vector<ExpressionOrEndStatement<Expression>> i
 
 
 	std::vector<Exp> exps;
-	for (const auto exp : input)
+	for (const auto expor : input)
 	{
-		if (exp.As<Expression>()->m_elements.size() == 0)
+		if (not expor.As<Expression>())
+			continue;
+
+		if (expor.As<Expression>()->IsEmptyExpression())
 		{
 			exps.push_back(Exp({}));
 			continue;
 		}
 
-		PreParserSpan p(exp.As<Expression>()->m_elements);
+		PreParserSpan p(expor.As<Expression>()->m_elements);
 		exps.push_back(*Exp::Read(p));
 	}
 
@@ -78,7 +81,10 @@ auto ParseLineWithEmptyNodes(std::vector<ExpressionOrSeparator<Expression>> inpu
 	std::vector<Exp> exps;
 	for (const auto exp : input)
 	{
-		if (exp.As<Expression>()->m_elements.size() == 0)
+		if (not exp.Is<Expression>())
+			continue;
+
+		if (exp.As<Expression>()->IsEmptyExpression())
 		{
 			exps.push_back(Exp({}));
 			continue;
@@ -217,7 +223,11 @@ public:
 	static std::optional<HssLambdaExpression> Read(PreParserSpan& input)
 	{
 		const auto tuple = HssTupleExpression<Exp>::Read(input);
-		const auto impl  = Take<Value>(input)->As<Operator>();
+		const auto value = Take<Value>(input);
+		if (not value)
+			return std::nullopt;
+
+		const auto impl  = value->As<Operator>();
 		const auto type  = Exp::Read(input);
 		const auto block = HssBlockExpression<Exp>::Read(input);
 

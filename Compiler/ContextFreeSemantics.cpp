@@ -78,7 +78,15 @@ ISemantics FromHierarchy(const IExpression& expr)
 		{
 			if constexpr (std::same_as<ISemantics, decltype(FromHierarchy(p))>)
 				return FromHierarchy(p);
-			else throw std::logic_error("");
+			else
+			{
+				std::vector<ISemantics> r = FromHierarchy(p);
+				
+				if (r.empty())
+					return ref(L"wat");
+
+				return r.front();
+			}
 		});
 }
 

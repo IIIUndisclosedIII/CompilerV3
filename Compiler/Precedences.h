@@ -41,7 +41,6 @@ public:
     }
 
 };
-
 class InfixPlusOperator final
 {
 public:
@@ -51,9 +50,13 @@ public:
     {
         return m_souceRange;
     }
-
+    InfixPlusOperator WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
+    }
 };
-
 class InfixMinusOperator final
 {
 public:
@@ -63,9 +66,13 @@ public:
     {
         return m_souceRange;
     }
-
+    InfixMinusOperator WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
+    }
 };
-
 class InfixMultOperator final
 {
 public:
@@ -75,9 +82,13 @@ public:
     {
         return m_souceRange;
     }
-
+    InfixMultOperator WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
+    }
 };
-
 class InfixDivOperator final
 {
 public:
@@ -87,9 +98,13 @@ public:
     {
         return m_souceRange;
     }
-
+    InfixDivOperator WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
+    }
 };
-
 class InfixAssignOperator final
 {
 public:
@@ -98,6 +113,12 @@ public:
     SourceRange GetSourceRange() const
     {
         return m_souceRange;
+    }
+    InfixAssignOperator WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
     }
 
 };
@@ -110,9 +131,14 @@ public:
     {
         return m_souceRange;
     }
+    InfixDotOperator WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
+    }
 
 };
-
 class InfixAsOperator final
 {
 public:
@@ -122,12 +148,51 @@ public:
     {
         return m_souceRange;
     }
+    InfixAsOperator WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
+    }
 
 };
-class ValueOperator : public xtd::OneOf<InfixPlusOperator,InfixMinusOperator,InfixMultOperator,InfixDivOperator, InfixAssignOperator, InfixDotOperator,InfixAsOperator>
+class InfixWithOperator final
+{
+public:
+
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+    InfixWithOperator  WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
+    }
+
+
+};
+
+class ValueOperator : public xtd::OneOf<InfixPlusOperator,
+                                        InfixMinusOperator,
+                                        InfixMultOperator,
+                                        InfixDivOperator,
+                                        InfixAssignOperator,
+                                        InfixDotOperator,
+                                        InfixAsOperator,
+                                        InfixWithOperator>
 {
     public:
-        using xtd::OneOf<InfixPlusOperator, InfixMinusOperator, InfixMultOperator, InfixDivOperator, InfixAssignOperator, InfixDotOperator,InfixAsOperator>::OneOf;
+        using xtd::OneOf<InfixPlusOperator,
+                         InfixMinusOperator,
+                         InfixMultOperator,
+                         InfixDivOperator,
+                         InfixAssignOperator,
+                         InfixDotOperator,
+                         InfixAsOperator,
+                         InfixWithOperator>::OneOf;
 
     std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
     {
@@ -151,7 +216,12 @@ public:
     {
         return m_souceRange;
     }
-
+    ConstPrefixOperator WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
+    }
 };
 
 class MaybePrefixOperator final
@@ -162,6 +232,12 @@ public:
     SourceRange GetSourceRange() const
     {
         return m_souceRange;
+    }
+    MaybePrefixOperator WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
     }
 
 };
@@ -174,7 +250,12 @@ public:
     {
         return m_souceRange;
     }
-
+    OrTypeInfixOperator WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
+    }
 };
 
 class AndTypeInfixOperator final
@@ -186,7 +267,12 @@ public:
     {
         return m_souceRange;
     }
-
+    AndTypeInfixOperator WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
+    }
 };
 
 class AccessTypeInfixOperator final
@@ -197,7 +283,12 @@ public:
     {
         return m_souceRange;
     }
-
+    AccessTypeInfixOperator WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
+    }
 };
 
 class TypeOperator final : public xtd::OneOf<ConstPrefixOperator, MaybePrefixOperator, OrTypeInfixOperator, AndTypeInfixOperator, AccessTypeInfixOperator>
@@ -461,7 +552,7 @@ public:
 
     void GatherHighlights(Out& out) const
     {
-        out.AddHighlight(Highlight::Empty().WithLocation(m_sourceRange).WithColor(COL_IMPLICITEMPTYNODE));
+        out.AddLowlight(Lowlight::Empty().WithLocation(m_sourceRange).WithColor(COL_BACKERROR));
     }
 
     std::wstring ToString() const;
@@ -485,6 +576,11 @@ public:
 
     void GatherHighlights(Out& out) const
     {
+        for (const auto& s : EnumerateSubRanges())
+        {
+            out.AddLowlight(Lowlight::Empty().WithLocation(s).WithColor(COL_BACKERROR));
+        }
+
         for (const auto& tan : m_exprs)
         {
             tan.GatherHighlights(out);
