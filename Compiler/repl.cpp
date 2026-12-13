@@ -46,6 +46,7 @@ int main()
 	static constexpr auto SemanticsPath = R"(C:\Users\HP\Desktop\testing\semantics.out)";
 	static constexpr auto LogPath = R"(C:\Users\HP\Desktop\testing\log.out)";
 	static constexpr auto TokenHighlightPath = R"(C:\Users\HP\Desktop\testing\tklights.out)";
+	static constexpr auto TokenLowlightPath = R"(C:\Users\HP\Desktop\testing\tklowlights.out)";
     
     watchFile(PATH, [&]
         {
@@ -80,7 +81,6 @@ int main()
             const auto semanticstring = semantics.ToString();
             std::wofstream semanticFile(SemanticsPath, std::ios::binary);
             semanticFile.write(semanticstring.data(), semanticstring.size());
-            
 
             //logging output
             const auto logs = Out::GetStandardOut().AsOutputLog();
@@ -90,6 +90,10 @@ int main()
             auto tklights = Out::GetStandardOut().GetHiglightsAsJson();
             std::wofstream tklightfile(TokenHighlightPath, std::ios::binary);
             tklightfile.write(tklights.data(), tklights.size());
+            
+            auto tklowlights = Out::GetStandardOut().GetLowlightsAsJson();
+            std::wofstream tklowlightfile(TokenLowlightPath, std::ios::binary);
+            tklowlightfile.write(tklowlights.data(), tklowlights.size());
 
           });
 

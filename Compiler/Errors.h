@@ -123,10 +123,56 @@ public:
 	}
 
 };
+class Lowlight
+{
+	xtd::SourceRange m_range;
+	Color m_color;
+
+public:
+	int GetFrom() const
+	{
+		return m_range.m_start.GetOffset();
+	}
+	auto GetColor() const
+	{
+		return m_color;
+	}
+	int GetTo() const
+	{
+		return m_range.m_end.GetOffset();
+	}
+
+	static Lowlight Empty()
+	{
+		return Lowlight();
+	}
+
+	Lowlight WithLocation(xtd::SourceRange range) const
+	{
+		auto c = *this;
+		c.m_range = range;
+		return c;
+	}
+
+	Lowlight WithColor(Color color) const
+	{
+		auto c = *this;
+		c.m_color = color;
+		return c;
+	}
+
+	auto GetRange() const
+	{
+		return m_range;
+	}
+
+
+
+};
+
 class Highlight
 {
-	std::uint64_t m_from;
-	std::uint64_t m_to;
+	xtd::SourceRange m_range;
 	Color m_color;
 	Msg m_hint;
 
@@ -138,33 +184,28 @@ public:
 
 	auto GetFrom() const
 	{
-		return m_from;
+		return m_range.m_start.GetOffset();
 	}
 	auto GetTo() const
 	{
-		return m_to;
+		return m_range.m_start.GetOffset();
 	}
 	auto GetColor() const
 	{
 		return m_color;
 	}
 
-	Highlight WithLocation(std::uint64_t f, std::uint64_t t) const 
+	auto GetRange() const
 	{
-		auto c = *this;
-		c.m_from = f;
-		c.m_to = t;
-		return c;
+		return m_range;
 	}
 
 	Highlight WithLocation(const xtd::SourceRange& range) const 
 	{
 		auto c = *this;
-		c.m_from = range.m_start.GetOffset();
-		c.m_to = range.m_end.GetOffset();
+		c.m_range = range;
 		return c;
 	}
-
 	Highlight WithHint(Msg hint) const 
 	{
 		auto c = *this;
@@ -177,6 +218,7 @@ public:
 		c.m_color = color;
 		return c;
 	}
+
 };
 class Out
 {
@@ -184,6 +226,7 @@ private:
 
 	std::vector<std::tuple<std::source_location,Info>> m_logs;
 	std::vector<Highlight> m_highlights;
+	std::vector<Lowlight> m_lowlights;
 
 public:
 
@@ -197,9 +240,14 @@ public:
 	{
 		m_logs.push_back(std::tuple(s, msg));
 	}
+	
 	void AddHighlight(Highlight l)
 	{		
 		Merge(m_highlights, l);
+	}
+	void AddLowlight(Lowlight l)
+	{
+		Merge(m_lowlights, l);
 	}
 
 	std::wstring AsOutputLine(const std::source_location& l)
@@ -236,14 +284,14 @@ public:
 
 			// Preserve the part before the incoming range.
 			if (existing.GetFrom() < incoming.GetFrom())
-			{
-				result.push_back(existing.WithLocation(existing.GetFrom(), incoming.GetFrom()));
+			{		
+				result.push_back(existing.WithLocation(existing.GetRange().WithLength(incoming.GetFrom() - existing.GetFrom())));
 			}
 
 			// Preserve the part after the incoming range.
 			if (existing.GetTo() > incoming.GetTo())
 			{
-				result.push_back(existing.WithLocation(incoming.GetTo(), existing.GetTo()));
+				result.push_back(existing.WithLocation(xtd::SourceRange::FromSimpleRange(incoming.GetTo(),existing.GetTo())));
 			}
 		}
 
@@ -252,11 +300,52 @@ public:
 
 		highlights = std::move(result);
 	}
+	void Merge(std::vector<Lowlight>& highlights, Lowlight incoming)
+	{
+		if (incoming.GetFrom() >= incoming.GetTo())
+			return;
+
+		std::vector<Lowlight> result;
+		result.reserve(highlights.size() + 2);
+
+		for (const auto& existing : highlights)
+		{
+			// No intersection.
+			if (existing.GetTo() <= incoming.GetFrom() or existing.GetFrom()  >= incoming.GetTo())
+			{
+				result.push_back(existing);
+				continue;
+			}
+
+			// Preserve the part before the incoming range.
+			if (existing.GetFrom() < incoming.GetFrom())
+			{		
+				result.push_back(existing.WithLocation(existing.GetRange().WithLength(incoming.GetFrom() - existing.GetFrom())));
+			}
+
+			// Preserve the part after the incoming range.
+			if (existing.GetTo() > incoming.GetTo())
+			{
+				result.push_back(existing.WithLocation(xtd::SourceRange::FromSimpleRange(incoming.GetTo(),existing.GetTo())));
+			}
+		}
+
+		result.push_back(std::move(incoming));
+		std::ranges::sort(result, {}, &Lowlight::GetFrom);
+
+		highlights = std::move(result);
+	}
+
 	
 	std::wstring AsJsonObject(const Highlight& r)
 	{
 		return std::format(LR"({{"from":{},"to":{},"color":{}}})",r.GetFrom(),r.GetTo(),r.GetColor().m_value);
 	}
+	std::wstring AsJsonObject(const Lowlight& r)
+	{
+		return std::format(LR"({{"from":{},"to":{},"color":{}}})",r.GetFrom(),r.GetTo(),r.GetColor().m_value);
+	}
+
 	std::wstring GetHiglightsAsJson()
 	{
 		std::wstring result = L"[";
@@ -264,6 +353,25 @@ public:
 		bool first = true;
 
 		for (const auto& h : m_highlights)
+		{
+			if (not first)
+				result += L",";
+
+			result += AsJsonObject(h);
+			first = false;
+		}
+
+		result += L"]";
+
+		return result;
+	}
+	std::wstring GetLowlightsAsJson()
+	{
+		std::wstring result = L"[";
+
+		bool first = true;
+
+		for (const auto& h : m_lowlights)
 		{
 			if (not first)
 				result += L",";

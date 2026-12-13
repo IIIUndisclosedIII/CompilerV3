@@ -144,6 +144,10 @@ namespace xtd
 		{
 			return SourceRange{.m_start = l};
 		}
+		static SourceRange FromSimpleRange(int f, int t)
+		{
+			return SourceRange{ .m_start = xtd::SourceLocation::Zero().WithChars(f),.m_end = xtd::SourceLocation::Zero().WithChars(t)};
+		}
 
 		SourceRange WithLength(std::uint32_t l) const
 		{

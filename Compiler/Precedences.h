@@ -23,6 +23,11 @@ public:
         return m_souceRange;
     }
 
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        co_yield m_souceRange;
+    }
+
     Identifier WithSourceRange(xtd::SourceRange r)
     {
         auto c = *this;
@@ -124,6 +129,12 @@ class ValueOperator : public xtd::OneOf<InfixPlusOperator,InfixMinusOperator,Inf
     public:
         using xtd::OneOf<InfixPlusOperator, InfixMinusOperator, InfixMultOperator, InfixDivOperator, InfixAssignOperator, InfixDotOperator,InfixAsOperator>::OneOf;
 
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        const auto range = Invoke([](const auto& t) {return t.m_souceRange; });
+        co_yield range;
+    }
+
     void GatherHighlights(Out& d) const
     {
         return;
@@ -199,13 +210,16 @@ public:
         return Invoke([](const auto& b){return b.GetSourceRange();});
     }
 
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        const auto range = GetSourceRange();
+        co_yield range;
+    }
+
+
     void GatherHighlights(Out& out) const
     {
-        const auto sourceRange = GetSourceRange();
-        auto f1 = sourceRange.m_start.GetOffset();
-        auto f2 = sourceRange.m_end.GetOffset();
-    
-        out.AddHighlight(Highlight::Empty().WithLocation(f1,f2).WithColor(COL_CompileTimeOperator));
+        out.AddHighlight(Highlight::Empty().WithLocation(GetSourceRange()).WithColor(COL_CompileTimeOperator));
     }
 };
 
@@ -218,7 +232,13 @@ public:
     {
         Invoke([&](const auto& d) {d.GatherHighlights(w); });
     }
-
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        co_yield std::ranges::elements_of(Invoke([](const auto& p) -> std::generator<const xtd::SourceRange&>
+            {
+                co_yield std::ranges::elements_of(p.EnumerateSubRanges());
+            }));
+    }
 };
 
 class Literal : public xtd::OneOf<Identifier, HOperator>
@@ -227,6 +247,14 @@ public:
     using xtd::OneOf<Identifier, HOperator>::OneOf;
     std::wstring ToString() const;
     
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        co_yield std::ranges::elements_of(Invoke([](const auto& p) -> std::generator<const xtd::SourceRange&>
+            {
+                co_yield std::ranges::elements_of(p.EnumerateSubRanges());
+            }));
+    }
+
     void GatherHighlights(Out& out) const
     {
         Invoke([&](const auto& w) {w.GatherHighlights(out);});
@@ -275,6 +303,14 @@ public:
         return r;
     }
 
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        for (const auto& r : m_sequence)
+        {
+            co_yield std::ranges::elements_of(r.EnumerateSubRanges());
+        }
+    }
+
     void GatherHighlights(Out& out) const
     {
         for (const auto& r : m_sequence)
@@ -308,6 +344,12 @@ public:
         return m_body;
     }
     
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        co_yield std::ranges::elements_of(m_args.EnumerateSubRanges());
+        co_yield std::ranges::elements_of(m_body.EnumerateSubRanges());
+    }
+
     void GatherHighlights(Out& out) const
     {
         m_args.GatherHighlights(out);
@@ -336,6 +378,12 @@ public:
         return m_name;
     }
 
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        co_yield std::ranges::elements_of(m_typeExpression->EnumerateSubRanges());
+        co_yield std::ranges::elements_of(m_name.EnumerateSubRanges());
+    }
+
     void GatherHighlights(Out& out) const
     {
         m_typeExpression->GatherHighlights(out);
@@ -353,6 +401,14 @@ public :
     std::wstring ToString() const;
 
     const std::vector<TExpression>& GetCollection() const;
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        for (const auto& r : m_collection)
+        {
+            co_yield std::ranges::elements_of(r.EnumerateSubRanges());
+        }
+    }
+
     void GatherHighlights(Out& out) const
     {
         for (const auto& r : m_collection)
@@ -374,7 +430,13 @@ public:
 
     const TExpression& GetLiteral() const;
     const Sequence<TExpression>& GetSequence() const;
-    
+
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        co_yield std::ranges::elements_of(m_literal->EnumerateSubRanges());
+        co_yield std::ranges::elements_of(m_invocables.EnumerateSubRanges());
+    }
+
     void GatherHighlights(Out& out) const
     {
         m_literal->GatherHighlights(out);
@@ -392,6 +454,11 @@ class ExpressionHole
 
 public:
     
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        co_yield m_sourceRange;
+    }
+
     void GatherHighlights(Out& out) const
     {
         out.AddHighlight(Highlight::Empty().WithLocation(m_sourceRange).WithColor(COL_IMPLICITEMPTYNODE));
@@ -408,11 +475,18 @@ public:
     explicit ExpressionClumb(std::vector<TT> m);
     std::wstring ToString() const;
 
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        for (const auto& r : m_exprs)
+        {
+            co_yield std::ranges::elements_of(r.EnumerateSubRanges());
+        }
+    }
+
     void GatherHighlights(Out& out) const
     {
         for (const auto& tan : m_exprs)
         {
-            // to do add extra indication of error node
             tan.GatherHighlights(out);
         }
     }
@@ -429,6 +503,12 @@ public:
 
     explicit HIfExpression(xtd::indirect<TT> mif, xtd::indirect<TT> body);
     std::wstring ToString() const;
+
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        co_yield std::ranges::elements_of(m_if->EnumerateSubRanges());
+        co_yield std::ranges::elements_of(m_body->EnumerateSubRanges());
+    }
 
     void GatherHighlights(Out& out) const
     {
@@ -506,6 +586,14 @@ public:
             return p->m_body->GetErrorCount() + p->m_if->GetErrorCount();
 
         throw std::exception();
+    }
+
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        co_yield std::ranges::elements_of(Invoke([](const auto& p) -> std::generator<const xtd::SourceRange&>
+            {
+                co_yield std::ranges::elements_of(p.EnumerateSubRanges());
+            }));
     }
 
     void GatherHighlights(Out& out) const

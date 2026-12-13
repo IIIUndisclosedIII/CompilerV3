@@ -301,7 +301,6 @@ Literal Precedences::FromPreParser(const HssValue& value)
     throw std::exception();
 }
 
-
 Sequence<IExpression> Precedences::FromPreParser(const HssListExpression<HssExpression>& value)
 {
     auto result = value.m_expression | std::views::transform([](auto&& v){return Precedences::FromPreParser(v);}) | std::ranges::to<std::vector>();
