@@ -18,7 +18,6 @@ namespace msgs
 			return L"Unspecified error";
 		}
 	};
-
 	class SkippedToken
 	{
 		wchar_t m_token;
@@ -38,12 +37,32 @@ namespace msgs
 			return std::format(L"Skipped unknown token: {}", m_token);
 		}
 	};
+	class MissingClosingTag
+	{
+		wchar_t m_token;
+		MissingClosingTag(wchar_t w)
+			: m_token(w)
+		{
+
+		}
+	public:
+		static MissingClosingTag WithToken(wchar_t w)
+		{
+			return MissingClosingTag(w);
+		}
+		
+		std::wstring ToString() const
+		{
+			return std::format(L"Missing Closing Tag : {}", m_token);
+		}
+	};
+
 }
 
-class Msg : public xtd::OneOf<msgs::UnspecifiedError, msgs::SkippedToken>
+class Msg : public xtd::OneOf<msgs::UnspecifiedError, msgs::SkippedToken, msgs::MissingClosingTag>
 {
 public:
-	using xtd::OneOf<msgs::UnspecifiedError, msgs::SkippedToken>::OneOf;
+	using xtd::OneOf<msgs::UnspecifiedError, msgs::SkippedToken, msgs::MissingClosingTag>::OneOf;
 	std::wstring ToString() const
 	{
 		return Invoke([](const auto& msg) -> std::wstring
@@ -145,7 +164,7 @@ public:
 	static std::wstring AsOutputLine(const std::source_location& l)
 	{
 		const std::string_view fn(l.function_name());
-		return std::format(L"{} {} {}", std::filesystem::path(l.file_name()).wstring(),std::wstring(fn.begin(), fn.end()),l.line());
+		return std::format(L"{} {} {} :", std::filesystem::path(l.file_name()).wstring(),std::wstring(fn.begin(), fn.end()),l.line());
 	}
 	static std::wstring AsOutputLog()
 	{
@@ -156,5 +175,9 @@ public:
 		}
 		return r;
 	}
-
+	static void Clear()
+	{
+		m_logs.clear();
+		m_highlights.clear();
+	}
 };

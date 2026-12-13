@@ -48,6 +48,8 @@ int main()
     
     watchFile(PATH, [&]
         {
+            Out::Clear();
+
             std::ifstream file(PATH, std::ios::binary);
             auto fileContent = std::wstring(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 

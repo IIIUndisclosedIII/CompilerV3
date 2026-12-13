@@ -9,6 +9,7 @@
 #include <stack>
 #include "classes.h"
 #include "tools.h"
+#include "Errors.h"
 
 using ConsumableSpan = xtd::ConsumableSpan<Token>;
 
@@ -169,7 +170,10 @@ public:
 		auto optClose = Take<CloseList>(tokens);
 
 		if (not optClose)
+		{
+			Out::Print(Info::Empty().WithMsg(msgs::MissingClosingTag::WithToken(L']')));
 			return std::nullopt;
+		}
 
 		return ListExpression::FromMany(elements);
 	}
@@ -229,7 +233,10 @@ public:
 		auto optClose = Take<CloseDependent>(tokens);
 
 		if (not optClose)
+		{
+			Out::Print(Info::Empty().WithMsg(msgs::MissingClosingTag::WithToken(L'>')));
 			return std::nullopt;
+		}
 
 		return DependentExpression::FromMany(elements);
 	}
@@ -289,7 +296,10 @@ public:
 		auto optClose = Take<CloseTuple>(tokens);
 
 		if (not optClose)
+		{
+			Out::Print(Info::Empty().WithMsg(msgs::MissingClosingTag::WithToken(L'>')));
 			return std::nullopt;
+		}
 
 		return TupleExpression::FromMany(elements);
 	}
@@ -351,7 +361,10 @@ public:
 		auto optClose = Take<CloseBlock>(tokens);
 
 		if (not optClose)
+		{
+			Out::Print(Info::Empty().WithMsg(msgs::MissingClosingTag::WithToken(L'}')));
 			return std::nullopt;
+		}
 
 		return BlockExpression::FromMany(elements);
 	}
