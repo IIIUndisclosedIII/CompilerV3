@@ -394,10 +394,10 @@ public:
 	}
 
 };
-class Value : public xtd::OneOf<Name, Operator>
+class Value : public xtd::OneOf<Name, Operator, Numeric>
 {
 public:
-	using xtd::OneOf<Name, Operator>::OneOf;
+	using xtd::OneOf<Name, Operator, Numeric>::OneOf;
 
 	static std::optional<Value> Read(ConsumableSpan& span)
 	{
@@ -407,19 +407,21 @@ public:
 		if (const auto optOperator = Take<Operator>(span))
 			return Value{ *optOperator };
 
+		if (const auto optNumeric = Take<Numeric>(span))
+			return Value{ *optNumeric };
+
 		return std::nullopt;
 	}
 
 	std::wstring ToString() const
 	{
-		return std::wstring(L"Value<") + this->Invoke([](auto&& v) {return Token(v).ToString(); }) + std::wstring(L">");
+		return std::wstring(L"Value<") + Invoke([](const auto& v){return Token(v).ToString();}) + L">";
 	}
 
 	xtd::SourceRange GetSourceRange() const
 	{
-		return Invoke([](const auto& w) {return w.GetSourceRange(); });
+		return Invoke([](const auto& w){return w.GetSourceRange();});
 	}
-
 };
 
 

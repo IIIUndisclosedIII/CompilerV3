@@ -42,9 +42,11 @@ ISemantics FromHierarchy(const Declaration<IExpression>& seq)
 
 ISemantics FromHierarchy(const Literal& seq)
 {
+	if (const auto* n = seq.As<NumericLiteral>())
+		return numeric{ *n };
+
 	return ISemantics(ref(seq));
 }
-
 ISemantics FromHierarchy(const ExpressionHole& hole)
 {
 	return ISemantics(ref(L"emptynode"));

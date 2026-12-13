@@ -17,7 +17,8 @@ function activate(context)
         { color: "#d36928" }, // Compile-time operator
         { color: "#1b5c91" }, // Runtime operator
         { color: "#DCDCAA" }, // Compile-time name
-        { color: "#5a5a5a" }  // Implicit empty node
+        { color: "#5a5a5a" }, // Comment
+        { color: "#b5cea8" }  // Numeric literal
     ];
 
     const lowlightStyles = [

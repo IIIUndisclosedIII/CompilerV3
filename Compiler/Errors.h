@@ -90,6 +90,7 @@ inline constexpr Color COL_CompileTimeOperator{ 2 };
 inline constexpr Color COL_RuntimeOperator{ 3 };
 inline constexpr Color COL_CompileTimeName{ 4 };
 inline constexpr Color COL_Comment{ 5 };
+inline constexpr Color COL_Numeric{ 6 };
 inline constexpr Color COL_BACKERROR{ 0 };
 
 

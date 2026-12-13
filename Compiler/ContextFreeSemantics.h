@@ -125,8 +125,19 @@ public:
 
 };
 
+class numeric final
+{
+public:
+	NumericLiteral m_literal;
+
+	std::wstring ToString() const
+	{
+		return L"numeric(" + m_literal.m_digits + L")";
+	}
+};
+
 class ISemantics;
-template<typename TT> using TSemanticV = xtd::OneOf<controlFlow<TT>, ref,invoke<TT>,declare<TT>, lambda<TT>>;
+template<typename TT> using TSemanticV = xtd::OneOf<controlFlow<TT>, ref,invoke<TT>,declare<TT>, lambda<TT>, numeric>;
 
 class ISemantics : public TSemanticV<ISemantics>
 {

@@ -282,7 +282,22 @@ public:
 		return xtd::SourceRange::FromLocation(m_location).WithLength(3);
 	}
 };
+class OperatorAs final
+{
+public:
+	xtd::SourceLocation m_location;
 
+	std::wstring ToString() const
+	{
+		return L"as";
+	}
+
+	xtd::SourceRange GetSourceRange() const
+	{
+		return xtd::SourceRange::FromLocation(m_location)
+			.WithLength(2);
+	}
+};
 class OperatorWith final
 {
 public:
@@ -298,7 +313,7 @@ public:
 	}
 };
 
-using TOperatorBaseType = xtd::OneOf<OperatorDot,OperatorAccess,OperatorImpl,OperatorMaybe,OperatorEval,OperatorWith,OperatorAssign,OperatorTrash, OperatorPlus, OperatorMinus,OperatorMult,OperatorDiv, OperatorOr, OperatorAnd>;
+using TOperatorBaseType = xtd::OneOf<OperatorAs, OperatorDot,OperatorAccess,OperatorImpl,OperatorMaybe,OperatorEval,OperatorWith,OperatorAssign,OperatorTrash, OperatorPlus, OperatorMinus,OperatorMult,OperatorDiv, OperatorOr, OperatorAnd>;
 class Operator final : public TOperatorBaseType
 {
 public:
@@ -478,19 +493,25 @@ public:
 		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
+
 class Numeric final
 {
+public:
+	std::wstring m_digits;
 	xtd::SourceLocation m_location;
 
 	std::wstring ToString() const
 	{
-		return L"number";
+		return m_digits;
 	}
+
 	xtd::SourceRange GetSourceRange() const
 	{
-		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
+		return xtd::SourceRange::FromLocation(m_location)
+			.WithLength(m_digits.size());
 	}
 };
+
 class String final
 {
 	xtd::SourceLocation m_location;
@@ -613,7 +634,7 @@ public:
 };
 
 using TTokenBase =
-xtd::OneOf<If,Operator, OpenList, CloseList, OpenBlock, CloseBlock, OpenTuple, CloseTuple, Name, EndStatemnet, Separator, OpenDependent, CloseDependent, Eof, Trash, OpenRangeComment, CloseRangeComment, StartLineComment, NewLine>;
+xtd::OneOf<Numeric, If,Operator, OpenList, CloseList, OpenBlock, CloseBlock, OpenTuple, CloseTuple, Name, EndStatemnet, Separator, OpenDependent, CloseDependent, Eof, Trash, OpenRangeComment, CloseRangeComment, StartLineComment, NewLine>;
 
 class Token final : public TTokenBase
 {
@@ -622,7 +643,7 @@ class Token final : public TTokenBase
 
 	bool IsSemantic() const
 	{
-		return this->Is<xtd::TypeCollection<Operator,OpenList,OpenBlock,CloseBlock,OpenTuple,CloseTuple,Name,EndStatemnet,Separator,OpenDependent,CloseDependent,If>>();	
+		return this->Is<xtd::TypeCollection<Numeric, Operator, OpenList, OpenBlock, CloseBlock, OpenTuple, CloseTuple, Name, EndStatemnet, Separator, OpenDependent, CloseDependent, If>>();
 	}
 
 	bool IsPuctuation() const
@@ -700,6 +721,7 @@ public:
 					t.IsCompileTimeOperator() ? COL_CompileTimeOperator :
 					t.Is<Name>() ? COL_RuntimeName :
 					t.Is<Operator>() ? COL_RuntimeOperator :
+					t.Is<Numeric>() ? COL_Numeric :
 					t.Is<xtd::TypeCollection<OpenRangeComment,CloseRangeComment,StartLineComment>>()
 					? COL_Comment : COL_Punctuation)
 				.WithLocation(t.GetSourceRange()));

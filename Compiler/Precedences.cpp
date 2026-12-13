@@ -268,11 +268,18 @@ IExpression Precedences::FromPreParser(const HssLeafExpression<HssExpression>& l
 
 Literal Precedences::FromPreParser(const HssValue& value)
 {
+    
+    if (const auto* n = value.m_value.As<Numeric>())
+        return NumericLiteral{n->m_digits,n->GetSourceRange()};
+   
     if (const Name* m = value.m_value.As<Name>())
         return Identifier(*m).WithSourceRange(m->GetSourceRange());
 
     if (const Operator* o = value.m_value.As<Operator>())
     {
+        if (auto* as = o->As<OperatorAs>())
+            return HOperator(ValueOperator(InfixAsOperator().WithSourceRange(as->GetSourceRange())));
+        
         if (auto* dot = o->As<OperatorDot>())
             return HOperator(ValueOperator(InfixDotOperator().WithSourceRange(dot->GetSourceRange())));
 

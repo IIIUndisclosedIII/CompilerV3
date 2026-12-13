@@ -332,10 +332,32 @@ public:
     }
 };
 
-class Literal : public xtd::OneOf<Identifier, HOperator>
+class NumericLiteral final
 {
 public:
-    using xtd::OneOf<Identifier, HOperator>::OneOf;
+    std::wstring m_digits;
+    xtd::SourceRange m_sourceRange;
+
+    xtd::SourceRange GetSourceRange() const
+    {
+        return m_sourceRange;
+    }
+
+    std::generator<const xtd::SourceRange&> EnumerateSubRanges() const
+    {
+        co_yield m_sourceRange;
+    }
+
+    void GatherHighlights(Out& out) const
+    {
+        // Already highlighted by the tokenizer.
+    }
+};
+
+class Literal : public xtd::OneOf<Identifier, HOperator, NumericLiteral>
+{
+public:
+    using xtd::OneOf<Identifier, HOperator, NumericLiteral>::OneOf;
     std::wstring ToString() const;
     
     std::generator<const xtd::SourceRange&> EnumerateSubRanges() const

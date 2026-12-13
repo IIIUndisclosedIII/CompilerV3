@@ -168,6 +168,12 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 			co_yield Operator(OperatorAccess { location });
 			location = location.WithChars(2);
 		}
+		if (const auto digits = text.ReadWhileAnyOf(L"0123456789"); not digits.empty())
+		{
+			co_yield Numeric{ std::wstring(digits.data(), digits.size()),location};
+			location = location.WithChars(digits.size());
+			continue;
+		}
 
 		if (const auto name = text.ReadWhileInRanges({'a','z'}, {'0', '9'}, {'A', 'Z'}, {'_', '_'}); not name.empty())
 		{
@@ -203,6 +209,11 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 				co_yield Operator(OperatorEval { location });
 				location = location.WithChars(4);
 			}
+			else if (IsEqual(name, L"as"))
+			{
+				co_yield Operator(OperatorAs{ location });
+				location = location.WithChars(2);
+			}
 			else
 			{
 				co_yield Name{std::wstring(name.data(), name.size()), location};
@@ -231,7 +242,7 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 
 std::vector<Token> Tokens::TokenizeImmediate(std::wstring_view string)
 {
-	auto gnGen = Simplify(Tokens::GenerateFromSource(string),Out::GetStandardOut());
+	auto gnGen = Tokens::GenerateFromSource(string);
 	
 	std::vector<Token> token;
 
@@ -253,11 +264,10 @@ std::generator<Token> Tokens::Simplify(std::generator<Token> tokens, Out& out)
 		{
 			for(; begin != std::default_sentinel; ++begin)
 			{
+				out.AddHighlight(Highlight::Empty().WithLocation(begin.operator*().GetSourceRange()).WithColor(COL_Comment));
+
 				if (not begin.operator*().Is<NewLine>())
-				{
-					out.AddHighlight(Highlight::Empty().WithLocation(begin.operator*().GetSourceRange()).WithColor(COL_Comment));
 					continue;
-				}
 
 				co_yield std::ranges::elements_of{ base(std::move(++begin)) };
 				co_return;
@@ -267,11 +277,10 @@ std::generator<Token> Tokens::Simplify(std::generator<Token> tokens, Out& out)
 		{
 			for (; begin != std::default_sentinel; ++begin)
 			{
+				out.AddHighlight(Highlight::Empty().WithLocation(begin.operator*().GetSourceRange()).WithColor(COL_Comment));
+
 				if (not begin.operator*().Is<CloseRangeComment>())
-				{
-					out.AddHighlight(Highlight::Empty().WithLocation(begin.operator*().GetSourceRange()).WithColor(COL_Comment));
 					continue;
-				}
 
 				co_yield std::ranges::elements_of{ base(std::move(++begin)) };
 				co_return;
@@ -303,7 +312,7 @@ std::generator<Token> Tokens::Simplify(std::generator<Token> tokens, Out& out)
 }
 std::generator<Token> Tokens::GenerateFromSource(std::wstring_view text)
 {
-	return Simplify(Tokenize(CCharacterSpan(std::span(text.data(),text.size()))),Out::GetTrashBin());
+	return Simplify(Tokenize(CCharacterSpan(std::span(text.data(),text.size()))),Out::GetStandardOut());
 }
 
 std::wstring Tokens::ToString(std::wstring_view source)
