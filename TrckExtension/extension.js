@@ -1,32 +1,144 @@
 const vscode = require("vscode");
+const fs = require("fs");
+const path = require("path");
+
+const directory = "C:/Users/HP/Desktop/testing";
+const sourcePath = path.join(directory, "test.trck");
+const highlightPath = path.join(directory, "tklights.out");
 
 function activate(context)
 {
-    const diagnostics =
-        vscode.languages.createDiagnosticCollection("trck");
+    console.log("Trck extension activated");
 
-    context.subscriptions.push(diagnostics);
+    const colors = [
+        "#919191", // Punctuation
+        "#d36928", // Compile-time operators
+        "#dbe5ea", // Names
+        "#1b5c91", // Operators
+        "#DCDCAA"  // Other
+    ];
 
-    function update(document)
+    const decorations = colors.map(color =>
+        vscode.window.createTextEditorDecorationType({
+            color: color
+        })
+    );
+
+    context.subscriptions.push(...decorations);
+
+    function normalizePath(p)
     {
-        if (document.languageId !== "trck")
+        return path.normalize(p).toLowerCase();
+    }
+
+    function update(editor)
+    {
+        if (!editor || editor.document.languageId !== "trck")
             return;
 
-        const range = new vscode.Range(0, 0, 0, 1);
+        if (normalizePath(editor.document.fileName) !==
+            normalizePath(sourcePath))
+            return;
 
-        const diagnostic = new vscode.Diagnostic(range,"Test diagnostic from Trck",vscode.DiagnosticSeverity.Error);
+        let highlights;
 
-        diagnostic.source = "Trck";
+        try
+        {
+            highlights = JSON.parse(
+                fs.readFileSync(highlightPath, "utf8")
+                    .replace(/^\uFEFF/, "")
+            );
 
-        diagnostics.set(document.uri, [diagnostic]);
+            if (!Array.isArray(highlights))
+                throw new Error("Expected an array of highlights");
+
+            console.log("Loaded highlights:", highlights.length);
+        }
+        catch (error)
+        {
+            console.error("Failed to load highlights:", error);
+            return;
+        }
+
+        const ranges = colors.map(() => []);
+        const document = editor.document;
+        const length = document.getText().length;
+
+        let applied = 0;
+
+        for (const h of highlights)
+        {
+            if (!Number.isInteger(h.from) ||
+                !Number.isInteger(h.to) ||
+                !Number.isInteger(h.color) ||
+                h.from < 0 ||
+                h.to <= h.from ||
+                h.to > length ||
+                h.color < 0 ||
+                h.color >= colors.length)
+                continue;
+
+            const range = new vscode.Range(
+                document.positionAt(h.from),
+                document.positionAt(h.to)
+            );
+
+            ranges[h.color].push(range);
+            ++applied;
+        }
+
+        for (let i = 0; i < decorations.length; ++i)
+        {
+            editor.setDecorations(
+                decorations[i],
+                ranges[i]
+            );
+        }
+
+        console.log("Applied highlights:", applied);
+    }
+
+    function updateAll()
+    {
+        for (const editor of vscode.window.visibleTextEditors)
+            update(editor);
+    }
+
+    const watcher = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(directory, "tklights.out")
+    );
+
+    let timer;
+
+    function scheduleUpdate()
+    {
+        clearTimeout(timer);
+        timer = setTimeout(updateAll, 100);
+    }
+
+    function clearHighlights()
+    {
+        for (const editor of vscode.window.visibleTextEditors)
+        {
+            for (const decoration of decorations)
+                editor.setDecorations(decoration, []);
+        }
     }
 
     context.subscriptions.push(
-        vscode.workspace.onDidOpenTextDocument(update)
+        watcher,
+        watcher.onDidCreate(scheduleUpdate),
+        watcher.onDidChange(scheduleUpdate),
+        watcher.onDidDelete(clearHighlights),
+
+        vscode.window.onDidChangeVisibleTextEditors(updateAll),
+
+        {
+            dispose: () => clearTimeout(timer)
+        }
     );
 
-    for (const document of vscode.workspace.textDocuments)
-        update(document);
+    updateAll();
 }
 
 module.exports = { activate };

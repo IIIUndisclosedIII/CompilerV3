@@ -472,7 +472,7 @@ public:
 	{
 	}
 
-	bool ReadFixed(std::span<const wchar_t> text)
+	bool ReadFixed(std::wstring_view text)
 	{
 		if (m_span.starts_with(std::wstring_view(text.data(), text.size())))
 		{
@@ -491,9 +491,9 @@ public:
 		return false;
 	}
 
-	std::span<const wchar_t> ReadWhileAnyOf(std::span<const wchar_t> anyOf)
+	std::span<const wchar_t> ReadWhileAnyOf(std::wstring_view anyOf)
 	{
-		return std::span<const wchar_t>(m_span.substr(0, std::invoke([&]
+		return std::span<const wchar_t>(m_span).subspan(0, std::invoke([&]
 			{
 				int i = 0;
 
@@ -510,12 +510,12 @@ public:
 
 				return i;
 
-			})));
+			}));
 
 	}
 	std::span<const wchar_t> ReadWhileInRanges(std::tuple<int,int> a, std::tuple<int,int> b, std::tuple<int,int> c, std::tuple<int,int> d)
 	{
-		return std::span<const wchar_t>(m_span.substr(0, std::invoke([&]
+		return std::span<const wchar_t>(m_span).subspan(0, std::invoke([&]
 			{
 				int i = 0;
 
@@ -547,7 +547,7 @@ public:
 
 				return i;
 
-			})));
+			}));
 	}
 
 	wchar_t DropOne()
