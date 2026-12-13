@@ -10,44 +10,208 @@
 #include "classes.h"
 #include "HigherSyntacticStructures.h"
 
+using xtd::SourceRange;
 
 class Identifier final : public std::wstring
 {
+    xtd::SourceRange m_souceRange;
+
 public:
+    xtd::SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+    void GatherHighlights(Out& out) const
+    {
+        return;
+    }
+
     using std::wstring::wstring;
 };
 
-class InfixPlusOperator final {};
-class InfixMinusOperator final {};
-class InfixMultOperator final {};
-class InfixDivOperator final {};
-class InfixAssignOperator final{};
-class InfixDotOperator final{};
-class InfixAsOperator final {};
+class InfixPlusOperator final
+{
+public:
+
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+};
+
+class InfixMinusOperator final
+{
+public:
+
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+};
+
+class InfixMultOperator final
+{
+public:
+
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+};
+
+class InfixDivOperator final
+{
+public:
+
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+};
+
+class InfixAssignOperator final
+{
+public:
+
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+};
+class InfixDotOperator final
+{
+public:
+
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+};
+
+class InfixAsOperator final
+{
+public:
+
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+};
 class ValueOperator : public xtd::OneOf<InfixPlusOperator,InfixMinusOperator,InfixMultOperator,InfixDivOperator, InfixAssignOperator, InfixDotOperator,InfixAsOperator>
 {
     public:
         using xtd::OneOf<InfixPlusOperator, InfixMinusOperator, InfixMultOperator, InfixDivOperator, InfixAssignOperator, InfixDotOperator,InfixAsOperator>::OneOf;
+
+    void GatherHighlights(Out& d) const
+    {
+        return;
+    }
+
 };
 
-class ConstPrefixOperator final { };
-class MaybePrefixOperator final { };
+class ConstPrefixOperator final
+{
+public:
+
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+};
+
+class MaybePrefixOperator final
+{
+public:
+
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+};
 class OrTypeInfixOperator final
-{ };
+{
+public:
+
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+};
+
 class AndTypeInfixOperator final
-{ };
+{
+public:
+
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+};
+
 class AccessTypeInfixOperator final
-{ };
+{
+public:
+    SourceRange m_souceRange;
+    SourceRange GetSourceRange() const
+    {
+        return m_souceRange;
+    }
+
+};
+
 class TypeOperator final : public xtd::OneOf<ConstPrefixOperator, MaybePrefixOperator, OrTypeInfixOperator, AndTypeInfixOperator, AccessTypeInfixOperator>
 {
 public:
     using xtd::OneOf<ConstPrefixOperator, MaybePrefixOperator, OrTypeInfixOperator, AndTypeInfixOperator, AccessTypeInfixOperator>::OneOf;
+
+    SourceRange GetSourceRange() const
+    {
+        return Invoke([](const auto& b){return b.GetSourceRange();});
+    }
+
+    void GatherHighlights(Out& out) const
+    {
+        const auto sourceRange = GetSourceRange();
+        auto f1 = sourceRange.m_start.GetOffset();
+        auto f2 = sourceRange.m_end.GetOffset();
+    
+        out.AddHighlight(Highlight::Empty().WithLocation(f1,f2).WithColor(COL_CompileTimeOperator));
+    }
 };
 
 class HOperator : public xtd::OneOf<ValueOperator,TypeOperator>
 {
 public:
     using xtd::OneOf<ValueOperator, TypeOperator>::OneOf;
+    
+    void GatherHighlights(Out& w) const
+    {
+        Invoke([&](const auto& d) {d.GatherHighlights(w); });
+    }
+
 };
 
 class Literal : public xtd::OneOf<Identifier, HOperator>
@@ -55,6 +219,11 @@ class Literal : public xtd::OneOf<Identifier, HOperator>
 public:
     using xtd::OneOf<Identifier, HOperator>::OneOf;
     std::wstring ToString() const;
+    
+    void GatherHighlights(Out& out) const
+    {
+        Invoke([&](const auto& w) {w.GatherHighlights(out);});
+    }
 };
 
 class FeedForwardCoroLiteral 
@@ -99,6 +268,15 @@ public:
         return r;
     }
 
+    void GatherHighlights(Out& out) const
+    {
+        for (const auto& r : m_sequence)
+        {
+            r.GatherHighlights(out);
+        }
+    }
+
+
 private:
     std::vector<TExpression> m_sequence;
 };
@@ -122,7 +300,12 @@ public:
     {
         return m_body;
     }
-
+    
+    void GatherHighlights(Out& out) const
+    {
+        m_args.GatherHighlights(out);
+        m_body.GatherHighlights(out);
+    }
 
 private:
     Sequence<TExpression> m_args;
@@ -146,6 +329,10 @@ public:
         return m_name;
     }
 
+    void GatherHighlights(Out& out) const
+    {
+        m_typeExpression->GatherHighlights(out);
+    }
 
     std::wstring ToString() const;
 };
@@ -159,6 +346,13 @@ public :
     std::wstring ToString() const;
 
     const std::vector<TExpression>& GetCollection() const;
+    void GatherHighlights(Out& out) const
+    {
+        for (const auto& r : m_collection)
+        {
+            r.GatherHighlights(out);
+        }
+    }
 
 private:
     std::vector<TExpression> m_collection;
@@ -173,6 +367,12 @@ public:
 
     const TExpression& GetLiteral() const;
     const Sequence<TExpression>& GetSequence() const;
+    
+    void GatherHighlights(Out& out) const
+    {
+        m_literal->GatherHighlights(out);
+        m_invocables.GatherHighlights(out);
+    }
 
 private:
     xtd::indirect<TExpression> m_literal;
@@ -181,7 +381,15 @@ private:
 };
 class ExpressionHole
 {
+    SourceRange m_sourceRange;
+
 public:
+    
+    void GatherHighlights(Out& out) const
+    {
+        out.AddHighlight(Highlight::Empty().WithLocation(m_sourceRange).WithColor(COL_IMPLICITEMPTYNODE));
+    }
+
     std::wstring ToString() const;
 };
 
@@ -192,6 +400,15 @@ class ExpressionClumb
 public:
     explicit ExpressionClumb(std::vector<TT> m);
     std::wstring ToString() const;
+
+    void GatherHighlights(Out& out) const
+    {
+        for (const auto& tan : m_exprs)
+        {
+            // to do add extra indication of error node
+            tan.GatherHighlights(out);
+        }
+    }
 
 
 public:
@@ -206,7 +423,12 @@ public:
     explicit HIfExpression(xtd::indirect<TT> mif, xtd::indirect<TT> body);
     std::wstring ToString() const;
 
+    void GatherHighlights(Out& out) const
+    {
+        m_if->GatherHighlights(out);
+        m_body->GatherHighlights(out);
 
+    }
 public:
     xtd::indirect<TT> m_if;
     xtd::indirect<TT> m_body;
@@ -278,6 +500,12 @@ public:
 
         throw std::exception();
     }
+
+    void GatherHighlights(Out& out) const
+    {
+        Invoke([&](const auto& s) {s.GatherHighlights(out); });
+    }
+
 };
 
 
@@ -426,6 +654,7 @@ class Precedences
 public:
 
     static IExpression BuildHierarchy(std::wstring_view string);
+    static IExpression BuildHierarchy(Expression string);
     static Sequence<IExpression> FromPreParser(const HssListExpression<HssExpression>& value);
     static IExpression FromPreParser(const HssExpression& expression);;
     static IExpression FromPreParser(const HssLeafExpression<HssExpression>& leafExpr);

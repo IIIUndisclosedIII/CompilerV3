@@ -7,65 +7,12 @@
 #include <span>
 #include <ranges>
 #include "Errors.h"
-
-class SourceLocation
-{
-	std::uint32_t m_line;
-	std::uint32_t m_column;
-	std::uint32_t m_offset;
-
-public:
-
-	std::uint32_t GetLine() const
-	{
-		return m_line;
-	}
-
-	std::uint32_t GetColumn() const
-	{
-		return m_column;
-	}
-
-	std::uint32_t GetOffset() const
-	{
-		return m_offset;
-	}
-
-	static SourceLocation Zero()
-	{
-		return {};
-	}
-	SourceLocation WithChars(std::uint32_t columnoffset) const
-	{
-		auto copy = *this;
-		copy.m_column += columnoffset;
-		copy.m_offset += columnoffset;		
-		return copy;
-	}
-	SourceLocation WithLinuxNewLine() const
-	{
-		auto copy = *this;
-		copy.m_column = 0;
-		copy.m_line++;
-		copy.m_offset++;
-		return copy;
-	}
-	SourceLocation WithWindowsNewLine() const
-	{
-		auto copy = *this;
-		copy.m_column = 0;
-		copy.m_line++;
-		copy.m_offset++;
-		copy.m_offset++;
-		return copy;
-	}
-
-};
+#include "tools.h"
 
 class OpenList final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 
 	std::wstring ToString() const
 	{
@@ -81,7 +28,7 @@ public:
 class CloseList final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	
 	std::wstring ToString() const
 	{
@@ -97,7 +44,7 @@ public:
 class OpenBlock final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	
 	std::wstring ToString() const
 	{
@@ -112,7 +59,7 @@ public:
 class CloseBlock final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"}";
@@ -125,7 +72,7 @@ public:
 class OpenTuple final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"(";
@@ -139,7 +86,7 @@ public:
 class CloseTuple final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L")";
@@ -154,7 +101,7 @@ public:
 class OperatorDot final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L".";
@@ -168,7 +115,7 @@ public:
 class OperatorAccess final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"::";
@@ -182,7 +129,7 @@ public:
 class OperatorImpl final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"=>";
@@ -196,7 +143,8 @@ public:
 class OperatorMaybe final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
+
 	std::wstring ToString() const
 	{
 		return L"maybe";
@@ -210,7 +158,7 @@ public:
 class OperatorEval final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"eval";
@@ -224,7 +172,7 @@ public:
 class OperatorAssign final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"=";
@@ -238,7 +186,7 @@ public:
 class OperatorTrash final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"trash";
@@ -253,7 +201,7 @@ public:
 class OperatorWith final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"with";
@@ -284,7 +232,7 @@ public:
 class Name final : public std::wstring
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	
 	std::wstring ToString() const
 	{
@@ -299,7 +247,7 @@ public:
 class EndStatemnet final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L";";
@@ -313,7 +261,7 @@ public:
 class Separator final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L",";
@@ -326,7 +274,7 @@ public:
 class If final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"if";
@@ -339,7 +287,7 @@ public:
 class Eof final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"";
@@ -353,7 +301,7 @@ public:
 class OpenDependent final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"<";
@@ -366,7 +314,7 @@ public:
 class CloseDependent final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L">";
@@ -379,7 +327,7 @@ public:
 class NewLine final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"\r\n";
@@ -393,7 +341,7 @@ public:
 class OpenRangeComment final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"//*";
@@ -407,7 +355,7 @@ public:
 class CloseRangeComment final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"*//";
@@ -420,7 +368,7 @@ public:
 class StartLineComment final
 {
 public:
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return L"/*";
@@ -435,7 +383,7 @@ class Trash final
 {
 public:
 	wchar_t m_trash;
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 	std::wstring ToString() const
 	{
 		return (std::wstring(L"<") + m_trash) + L">";
@@ -447,7 +395,7 @@ public:
 };
 class Numeric final
 {
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 
 	std::wstring ToString() const
 	{
@@ -460,7 +408,7 @@ class Numeric final
 };
 class String final
 {
-	SourceLocation m_location;
+	xtd::SourceLocation m_location;
 
 	std::wstring ToString() const
 	{
@@ -637,7 +585,7 @@ public:
 	static std::generator<Token> GenerateFromSource(std::wstring_view text);
 
 	static std::wstring ToString(std::wstring_view source);
-	static std::wstring ToString(std::span<Token> source);
+	static std::wstring ToString(std::span<const Token> source);
 	static std::wstring ToJsonHighlights(std::span<const Token> source)
 	{
 		Out o;
@@ -646,18 +594,46 @@ public:
 		{
 			auto [f1, f2] = t.GetSourceRange();
 			o.AddHighlight(Highlight::Empty()
-				.WithColor(t.IsPuctuation()		     ? 0 :
-					       t.IsCompileTimeOperator() ? 1 :
-						   t.Is<Name>()              ? 2 :
-						   t.Is<Operator>()          ? 3 :
-													   4)
+				.WithColor(t.IsPuctuation()		     ? COL_Punctuation :
+					       t.IsCompileTimeOperator() ? COL_CompileTimeOperator :
+						   t.Is<Name>()              ? COL_RuntimeName :
+						   t.Is<Operator>()          ? COL_RuntimeOperator:
+													   COL_Punctuation)
 				.WithLocation(f1,f2));
 		}
 
 		return o.GetHiglightsAsJson();
 
 	}
+	static void SubmitHighlights(std::span<const Token> source)
+	{
+		auto& o = Out::GetStandardOut();
 
+		for (const auto& t : source)
+		{
+			auto [f1, f2] = t.GetSourceRange();
+
+			o.AddHighlight(Highlight::Empty()
+				.WithColor(t.IsPuctuation() ? COL_Punctuation :
+					t.IsCompileTimeOperator() ? COL_CompileTimeOperator :
+					t.Is<Name>() ? COL_RuntimeName :
+					t.Is<Operator>() ? COL_RuntimeOperator :
+					COL_Punctuation)
+				.WithLocation(f1, f2));
+		}
+	}	
+	static std::vector<Token> OnlySemantic(std::span<const Token> tokens)
+	{
+		std::vector<Token> tks;
+		for (const auto& tk : tokens)
+		{
+			if (tk.IsSemantic())
+			{
+				tks.push_back(tk);
+			}
+		}
+		return tks;
+	}
 };
 
 

@@ -9,6 +9,7 @@
 #include <array>
 #include <ranges>
 #include "Errors.h"
+#include "tools.h"
 
 namespace
 {
@@ -22,7 +23,7 @@ bool IsEqual(std::span<const wchar_t> sp, std::wstring_view w)
 
 std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 {
-	auto location = SourceLocation::Zero();
+	auto location = xtd::SourceLocation::Zero();
 
 	while (not text.GetSavePoint().empty())
 	{
@@ -92,13 +93,13 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 		{
 			once = true;
 			co_yield NewLine{location};
-			location = location.WithChars(1).WithWindowsNewLine();
+			location = location.WithWindowsNewLine();
 		}
 		if (text.ReadFixed(L"\n"))
 		{
 			once = true;
 			co_yield NewLine{location};
-			location = location.WithChars(1).WithLinuxNewLine();
+			location = location.WithLinuxNewLine();
 		}
 		if (text.ReadFixed(L"//-"))
 		{
@@ -201,14 +202,10 @@ std::vector<Token> Tokens::TokenizeImmediate(std::wstring_view string)
 
 	for (const auto& tan : gnGen)
 	{
-		if (tan.IsSemantic())
-		{
-			token.push_back(tan);
-		}
+		token.push_back(tan);
 	}
 
 	return token;
-
 }
 
 std::generator<Token> Tokens::Simplify(std::generator<Token> tokens)
@@ -276,7 +273,7 @@ std::wstring Tokens::ToString(std::wstring_view source)
 	}
 	return string;
 }
-std::wstring Tokens::ToString(std::span<Token> source)
+std::wstring Tokens::ToString(std::span<const Token> source)
 {
 	std::wstring string;
 	for (const auto& w : source)

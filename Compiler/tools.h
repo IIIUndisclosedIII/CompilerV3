@@ -81,6 +81,66 @@ namespace xtd
 	};
 
 
+	class SourceLocation
+	{
+		std::uint32_t m_line;
+		std::uint32_t m_column;
+		std::uint32_t m_offset;
+
+	public:
+
+		std::uint32_t GetLine() const
+		{
+			return m_line;
+		}
+
+		std::uint32_t GetColumn() const
+		{
+			return m_column;
+		}
+
+		std::uint32_t GetOffset() const
+		{
+			return m_offset;
+		}
+
+		static SourceLocation Zero()
+		{
+			return {};
+		}
+		SourceLocation WithChars(std::uint32_t columnoffset) const
+		{
+			auto copy = *this;
+			copy.m_column += columnoffset;
+			copy.m_offset += columnoffset;
+			return copy;
+		}
+		SourceLocation WithLinuxNewLine() const
+		{
+			auto copy = *this;
+			copy.m_column = 0;
+			copy.m_line++;
+			copy.m_offset++;
+			return copy;
+		}
+		SourceLocation WithWindowsNewLine() const
+		{
+			auto copy = *this;
+			copy.m_column = 0;
+			copy.m_line++;
+			copy.m_offset++;
+			copy.m_offset++;
+			return copy;
+		}
+
+	};
+	class SourceRange
+	{
+	public:
+		SourceLocation m_start;
+		SourceLocation m_end;
+	};
+
 
 	class StringExt
 	{

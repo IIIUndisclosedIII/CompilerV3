@@ -78,6 +78,20 @@ enum class Severity
 	unspecified,
 };
 
+class Color
+{
+public:
+	int m_value;
+};
+
+inline constexpr Color COL_Punctuation{ 0 };
+inline constexpr Color COL_RuntimeName{ 1 };
+inline constexpr Color COL_CompileTimeOperator{ 2 };
+inline constexpr Color COL_RuntimeOperator{ 3 };
+inline constexpr Color COL_CompileTimeName{ 4 };
+inline constexpr Color COL_IMPLICITEMPTYNODE{ 5 };
+
+
 class Info
 {
 	Msg m_msg;
@@ -113,10 +127,8 @@ class Highlight
 {
 	std::uint64_t m_from;
 	std::uint64_t m_to;
-	int m_color;
+	Color m_color;
 	Msg m_hint;
-
-
 
 public:
 	static Highlight Empty()
@@ -144,13 +156,22 @@ public:
 		c.m_to = t;
 		return c;
 	}
+
+	Highlight WithLocation(const xtd::SourceRange& range) const 
+	{
+		auto c = *this;
+		c.m_from = range.m_start.GetOffset();
+		c.m_to = range.m_end.GetOffset();
+		return c;
+	}
+
 	Highlight WithHint(Msg hint) const 
 	{
 		auto c = *this;
 		c.m_hint = hint;
 		return c;
 	}
-	Highlight WithColor(int color) const 
+	Highlight WithColor(Color color) const 
 	{
 		auto c = *this;
 		c.m_color = color;
@@ -234,7 +255,7 @@ public:
 	
 	std::wstring AsJsonObject(const Highlight& r)
 	{
-		return std::format(LR"({{"from":{},"to":{},"color":{}}})",r.GetFrom(),r.GetTo(),r.GetColor());
+		return std::format(LR"({{"from":{},"to":{},"color":{}}})",r.GetFrom(),r.GetTo(),r.GetColor().m_value);
 	}
 	std::wstring GetHiglightsAsJson()
 	{

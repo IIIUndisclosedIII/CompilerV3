@@ -408,6 +408,13 @@ IExpression Precedences::BuildHierarchy(std::wstring_view string)
     return Precedences::FromPreParser(*expr);
 }
 
+IExpression Precedences::BuildHierarchy(Expression expression)
+{
+    PreParserSpan p(expression.m_elements);
+    auto expr = HssExpression::Read(p);
+    return Precedences::FromPreParser(*expr);
+}
+
 std::wstring Precedences::ToString(const IExpression& root)
 {
     return root.ToString();
