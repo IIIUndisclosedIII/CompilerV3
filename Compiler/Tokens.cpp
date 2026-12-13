@@ -118,6 +118,12 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 			co_yield Operator(OperatorDot { location });
 			location = location.WithChars(1);
 		}
+		if (text.ReadFixed(L"=>"))
+		{
+			once = true;
+			co_yield Operator(OperatorImpl { location });
+			location = location.WithChars(2);
+		}
 		if (text.ReadFixed(L'='))
 		{
 			once = true;
@@ -128,12 +134,6 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 		{
 			once = true;
 			co_yield Operator(OperatorAccess { location });
-			location = location.WithChars(2);
-		}
-		if (text.ReadFixed(L"=>"))
-		{
-			once = true;
-			co_yield Operator(OperatorImpl { location });
 			location = location.WithChars(2);
 		}
 

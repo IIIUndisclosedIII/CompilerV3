@@ -216,7 +216,6 @@ public:
     xtd::indirect<Expression> m_expression;
 };
 
-
 using TExpressionBaseType = xtd::OneOf<Declaration, Invokation,ValueExpression, SideEffect, RefName, BlockExpression,BrachingExpression, Eval>;
 
 class Expression : public TExpressionBaseType
