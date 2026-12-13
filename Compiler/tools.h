@@ -80,4 +80,30 @@ namespace xtd
 
 	};
 
+
+
+	class StringExt
+	{
+	public:
+		static std::wstring Concat(std::wstring a, std::wstring b, std::wstring c)
+		{
+			return a + b + c;
+		}
+
+		static std::wstring Interleave(std::span<const std::wstring> w, std::wstring i)
+		{
+			std::wstring r;
+			for (const auto& d : std::views::take(w,w.size()-1))
+			{
+				r += d;
+				r += i;
+			}
+
+			r += w.back();
+		}
+
+	};
 }
+
+
+

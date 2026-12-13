@@ -175,9 +175,9 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 		}
 		if (not once and not text.GetSavePoint().empty())
 		{
-			Out::Print(Info::Empty()
-				.WithMsg(msgs::SkippedToken::WithToken(text.GetSavePoint().front()))
-				.WithSeverity(Severity::unspecified));
+			Out::GetStandardOut().Print(Info::Empty()
+										.WithMsg(msgs::SkippedToken::WithToken(text.GetSavePoint().front()))
+										.WithSeverity(Severity::unspecified));
 
 			co_yield Trash{text.DropOne(),location};
 			location = location.WithChars(1);

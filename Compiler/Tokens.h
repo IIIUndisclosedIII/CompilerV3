@@ -6,7 +6,7 @@
 #include <vector>
 #include <span>
 #include <ranges>
-
+#include "Errors.h"
 
 class SourceLocation
 {
@@ -15,6 +15,22 @@ class SourceLocation
 	std::uint32_t m_offset;
 
 public:
+
+	std::uint32_t GetLine() const
+	{
+		return m_line;
+	}
+
+	std::uint32_t GetColumn() const
+	{
+		return m_column;
+	}
+
+	std::uint32_t GetOffset() const
+	{
+		return m_offset;
+	}
+
 	static SourceLocation Zero()
 	{
 		return {};
@@ -45,6 +61,12 @@ public:
 	{
 		return L"[";
 	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+	}
+
 };
 class CloseList final
 {
@@ -55,6 +77,12 @@ public:
 	{
 		return L"]";
 	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+	}
+
 };
 class OpenBlock final
 {
@@ -65,6 +93,11 @@ public:
 	{
 		return L"{";
 	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+	}
 };
 class CloseBlock final
 {
@@ -73,6 +106,10 @@ public:
 	std::wstring ToString() const
 	{
 		return L"}";
+	}
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
 	}
 };
 class OpenTuple final
@@ -83,6 +120,11 @@ public:
 	{
 		return L"(";
 	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+	}
 };
 class CloseTuple final
 {
@@ -91,6 +133,11 @@ public:
 	std::wstring ToString() const
 	{
 		return L")";
+	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
 	}
 };
 
@@ -102,6 +149,11 @@ public:
 	{
 		return L".";
 	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+	}
 };
 class OperatorAccess final
 {
@@ -110,6 +162,11 @@ public:
 	std::wstring ToString() const
 	{
 		return L"::";
+	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 2 };
 	}
 };
 class OperatorImpl final
@@ -120,6 +177,11 @@ public:
 	{
 		return L"=>";
 	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 2 };
+	}
 };
 class OperatorMaybe final
 {
@@ -128,6 +190,11 @@ public:
 	std::wstring ToString() const
 	{
 		return L"maybe";
+	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 5 };
 	}
 };
 class OperatorEval final
@@ -138,6 +205,11 @@ public:
 	{
 		return L"eval";
 	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 4 };
+	}
 };
 class OperatorAssign final
 {
@@ -146,6 +218,11 @@ public:
 	std::wstring ToString() const
 	{
 		return L"=";
+	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
 	}
 };
 class OperatorTrash final
@@ -156,6 +233,11 @@ public:
 	{
 		return L"trash";
 	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 5 };
+	}
 };
 
 class OperatorWith final
@@ -165,6 +247,11 @@ public:
 	std::wstring ToString() const
 	{
 		return L"with";
+	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 4 };
 	}
 };
 
@@ -177,6 +264,11 @@ public:
 	{
 		return Invoke([](const auto& t) {return t.ToString(); });
 	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return Invoke([](const auto& p) {return p.GetSourceRange(); });
+	}
 };
 
 class Name final : public std::wstring
@@ -188,6 +280,11 @@ public:
 	{
 		return *this;
 	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + this->size()};
+	}
 };
 class EndStatemnet final
 {
@@ -196,6 +293,11 @@ public:
 	std::wstring ToString() const
 	{
 		return L";";
+	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
 	}
 };
 class Separator final
@@ -206,6 +308,10 @@ public:
 	{
 		return L",";
 	}
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+	}
 };
 class If final
 {
@@ -214,6 +320,10 @@ public:
 	std::wstring ToString() const
 	{
 		return L"if";
+	}
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 2 };
 	}
 };
 class Eof final
@@ -224,6 +334,11 @@ public:
 	{
 		return L"";
 	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() };
+	}
 };
 class OpenDependent final
 {
@@ -232,6 +347,10 @@ public:
 	std::wstring ToString() const
 	{
 		return L"<";
+	}
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
 	}
 };
 class CloseDependent final
@@ -242,6 +361,10 @@ public:
 	{
 		return L">";
 	}
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+	}
 };
 class NewLine final
 {
@@ -250,6 +373,11 @@ public:
 	std::wstring ToString() const
 	{
 		return L"\r\n";
+	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 2 };
 	}
 };
 class OpenRangeComment final
@@ -260,6 +388,11 @@ public:
 	{
 		return L"//*";
 	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 3 };
+	}
 };
 class CloseRangeComment final
 {
@@ -269,6 +402,10 @@ public:
 	{
 		return L"*//";
 	}
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 3 };
+	}
 };
 class StartLineComment final
 {
@@ -277,6 +414,11 @@ public:
 	std::wstring ToString() const
 	{
 		return L"/*";
+	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 2 };
 	}
 };
 class Trash final
@@ -288,19 +430,36 @@ public:
 	{
 		return (std::wstring(L"<") + m_trash) + L">";
 	}
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+	}
 };
 class Numeric final
 {
+	SourceLocation m_location;
+
 	std::wstring ToString() const
 	{
 		return L"number";
 	}
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+	}
 };
 class String final
 {
+	SourceLocation m_location;
+
 	std::wstring ToString() const
 	{
 		return L"string";
+	}
+
+	std::tuple<int, int> GetSourceRange() const
+	{
+		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
 	}
 };
 
@@ -420,14 +579,38 @@ class Token final : public TTokenBase
 
 	bool IsSemantic() const
 	{
-		return this->Is<xtd::TypeCollection<Operator,OpenList,OpenBlock,CloseBlock,OpenTuple,CloseTuple,Name,EndStatemnet,Separator,OpenDependent,CloseDependent,If>>();
+		return this->Is<xtd::TypeCollection<Operator,OpenList,OpenBlock,CloseBlock,OpenTuple,CloseTuple,Name,EndStatemnet,Separator,OpenDependent,CloseDependent,If>>();	
 	}
-	
+
+	bool IsPuctuation() const
+	{
+		return this->Is<xtd::TypeCollection<OpenList,
+											OpenBlock,
+											CloseBlock,
+											OpenTuple,
+											CloseTuple,
+											EndStatemnet,
+											Separator,
+											OpenDependent,
+											CloseDependent>>();
+	}
+
+	bool IsCompileTimeOperator() const
+	{
+		return Is<Operator, xtd::TypeCollection<OperatorAccess, OperatorEval, OperatorMaybe>>();
+	}
+
+	std::tuple<int,int>	GetSourceRange() const
+	{
+		return Invoke([](const auto& p) {return p.GetSourceRange(); });
+	}
+
 	std::wstring ToString() const
 	{
 		return Invoke([](const auto& token) {return token.ToString(); });
 	}
-	
+
+
 };
 
 class Tokens final
@@ -445,6 +628,26 @@ public:
 
 	static std::wstring ToString(std::wstring_view source);
 	static std::wstring ToString(std::span<Token> source);
+	static std::wstring ToJsonHighlights(std::span<const Token> source)
+	{
+		Out o;
+
+		for (const auto& t : source)
+		{
+			auto [f1, f2] = t.GetSourceRange();
+			o.AddHighlight(Highlight::Empty()
+				.WithColor(t.IsPuctuation()		     ? 0 :
+					       t.IsCompileTimeOperator() ? 1 :
+						   t.Is<Name>()              ? 2 :
+						   t.Is<Operator>()          ? 3 :
+													   4)
+				.WithLocation(f1,f2));
+		}
+
+		return o.GetHiglightsAsJson();
+
+	}
+
 };
 
 

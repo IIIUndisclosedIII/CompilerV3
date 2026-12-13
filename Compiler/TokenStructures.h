@@ -171,7 +171,7 @@ public:
 
 		if (not optClose)
 		{
-			Out::Print(Info::Empty().WithMsg(msgs::MissingClosingTag::WithToken(L']')));
+			Out::GetStandardOut().Print(Info::Empty().WithMsg(msgs::MissingClosingTag::WithToken(L']')));
 			return std::nullopt;
 		}
 
@@ -234,7 +234,7 @@ public:
 
 		if (not optClose)
 		{
-			Out::Print(Info::Empty().WithMsg(msgs::MissingClosingTag::WithToken(L'>')));
+			Out::GetStandardOut().Print(Info::Empty().WithMsg(msgs::MissingClosingTag::WithToken(L'>')));
 			return std::nullopt;
 		}
 
@@ -297,7 +297,7 @@ public:
 
 		if (not optClose)
 		{
-			Out::Print(Info::Empty().WithMsg(msgs::MissingClosingTag::WithToken(L'>')));
+			Out::GetStandardOut().Print(Info::Empty().WithMsg(msgs::MissingClosingTag::WithToken(L')')));
 			return std::nullopt;
 		}
 
@@ -362,7 +362,7 @@ public:
 
 		if (not optClose)
 		{
-			Out::Print(Info::Empty().WithMsg(msgs::MissingClosingTag::WithToken(L'}')));
+			Out::GetStandardOut().Print(Info::Empty().WithMsg(msgs::MissingClosingTag::WithToken(L'}')));
 			return std::nullopt;
 		}
 

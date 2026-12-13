@@ -45,17 +45,22 @@ int main()
 	static constexpr auto HierarchyPath = R"(C:\Users\HP\Desktop\testing\hierarchy.out)";
 	static constexpr auto SemanticsPath = R"(C:\Users\HP\Desktop\testing\semantics.out)";
 	static constexpr auto LogPath = R"(C:\Users\HP\Desktop\testing\log.out)";
+	static constexpr auto TokenHighlightPath = R"(C:\Users\HP\Desktop\testing\tklights.out)";
     
     watchFile(PATH, [&]
         {
-            Out::Clear();
+            Out::GetStandardOut().Clear();
 
             std::ifstream file(PATH, std::ios::binary);
-            auto fileContent = std::wstring(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+            const auto fileContent = std::wstring(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 
-            auto resultString = Tokens::ToString(fileContent);           
+            auto resultString = Tokens::ToString(fileContent);
             std::wofstream tokenfile(TokenPATH, std::ios::binary);
             tokenfile.write(resultString.data(), resultString.size());
+
+            auto tklights = Tokens::ToJsonHighlights(Tokens::TokenizeImmediate(fileContent));
+            std::wofstream tklightfile(TokenHighlightPath, std::ios::binary);
+            tklightfile.write(tklights.data(), tklights.size());
 
             const auto structured = Structures::ParseToString(fileContent);
             std::wofstream structuresfile(StructuresPath, std::ios::binary);
@@ -69,7 +74,7 @@ int main()
             std::wofstream semanticFile(SemanticsPath, std::ios::binary);
             semanticFile.write(semantics.data(), semantics.size());         
             
-            const auto logs = Out::AsOutputLog();
+            const auto logs = Out::GetStandardOut().AsOutputLog();
             std::wofstream logFile(LogPath, std::ios::binary);
             logFile.write(logs.data(), logs.size());
 

@@ -7,6 +7,7 @@
 #include "classes.h"
 #include <format>
 #include <filesystem>
+#include "tools.h"
 
 namespace msgs
 {
@@ -115,58 +116,77 @@ class Highlight
 	int m_color;
 	Msg m_hint;
 
+
+
+public:
 	static Highlight Empty()
 	{
 		return Highlight{};
 	}
 
-	Highlight WithLocation(std::uint64_t f, std::uint64_t t)
+	auto GetFrom() const
+	{
+		return m_from;
+	}
+	auto GetTo() const
+	{
+		return m_to;
+	}
+	auto GetColor() const
+	{
+		return m_color;
+	}
+
+	Highlight WithLocation(std::uint64_t f, std::uint64_t t) const 
 	{
 		auto c = *this;
 		c.m_from = f;
 		c.m_to = t;
 		return c;
 	}
-
-	Highlight WithHint(Msg hint)
+	Highlight WithHint(Msg hint) const 
 	{
 		auto c = *this;
 		c.m_hint = hint;
 		return c;
 	}
-
-	Highlight WithColor(int color)
+	Highlight WithColor(int color) const 
 	{
 		auto c = *this;
 		c.m_color = color;
 		return c;
 	}
-
-
 };
 class Out
 {
 private:
 
-	static inline std::vector<std::tuple<std::source_location,Info>> m_logs;
-	static inline std::vector<Highlight> m_highlights;
+	std::vector<std::tuple<std::source_location,Info>> m_logs;
+	std::vector<Highlight> m_highlights;
 
 public:
-	static void Print(const Info& msg, std::source_location s = std::source_location::current())
+
+	static Out& GetStandardOut()
+	{
+		static Out out;
+		return out;
+	}
+
+	void Print(const Info& msg, std::source_location s = std::source_location::current())
 	{
 		m_logs.push_back(std::tuple(s, msg));
 	}
-	static void Highlight(Highlight l)
+	void AddHighlight(Highlight l)
 	{		
-		m_highlights.push_back(l);
+		Merge(m_highlights, l);
 	}
 
-	static std::wstring AsOutputLine(const std::source_location& l)
+	std::wstring AsOutputLine(const std::source_location& l)
 	{
 		const std::string_view fn(l.function_name());
 		return std::format(L"{} {} {} :", std::filesystem::path(l.file_name()).wstring(),std::wstring(fn.begin(), fn.end()),l.line());
 	}
-	static std::wstring AsOutputLog()
+	std::wstring AsOutputLog()
 	{
 		std::wstring r;
 		for (const auto& [s, info] : m_logs)
@@ -175,7 +195,68 @@ public:
 		}
 		return r;
 	}
-	static void Clear()
+
+	void Merge(std::vector<Highlight>& highlights, Highlight incoming)
+	{
+		if (incoming.GetFrom() >= incoming.GetTo())
+			return;
+
+		std::vector<Highlight> result;
+		result.reserve(highlights.size() + 2);
+
+		for (const auto& existing : highlights)
+		{
+			// No intersection.
+			if (existing.GetTo() <= incoming.GetFrom() or existing.GetFrom()  >= incoming.GetTo())
+			{
+				result.push_back(existing);
+				continue;
+			}
+
+			// Preserve the part before the incoming range.
+			if (existing.GetFrom() < incoming.GetFrom())
+			{
+				result.push_back(existing.WithLocation(existing.GetFrom(), incoming.GetFrom()));
+			}
+
+			// Preserve the part after the incoming range.
+			if (existing.GetTo() > incoming.GetTo())
+			{
+				result.push_back(existing.WithLocation(incoming.GetTo(), existing.GetTo()));
+			}
+		}
+
+		result.push_back(std::move(incoming));
+		std::ranges::sort(result, {}, &Highlight::GetFrom);
+
+		highlights = std::move(result);
+	}
+	
+	std::wstring AsJsonObject(const Highlight& r)
+	{
+		return std::format(LR"({{"from":{},"to":{},"color":{}}})",r.GetFrom(),r.GetTo(),r.GetColor());
+	}
+	std::wstring GetHiglightsAsJson()
+	{
+		std::wstring result = L"[";
+
+		bool first = true;
+
+		for (const auto& h : m_highlights)
+		{
+			if (not first)
+				result += L",";
+
+			result += AsJsonObject(h);
+			first = false;
+		}
+
+		result += L"]";
+
+		return result;
+	}
+
+	void Clear()
 	{
 		m_logs.clear();
 		m_highlights.clear();

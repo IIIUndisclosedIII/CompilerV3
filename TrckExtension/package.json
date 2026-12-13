@@ -1,0 +1,21 @@
+{
+    "name": "trck-language",
+    "displayName": "Trck Language",
+    "version": "0.0.1",
+    "engines": {
+        "vscode": "^1.85.0"
+    },
+    "main": "./extension.js",
+    "activationEvents": [
+        "onLanguage:trck"
+    ],
+    "contributes": {
+        "languages": [
+            {
+                "id": "trck",
+                "aliases": ["Trck"],
+                "extensions": [".trck"]
+            }
+        ]
+    }
+}
