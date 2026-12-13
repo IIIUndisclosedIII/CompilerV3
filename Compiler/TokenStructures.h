@@ -8,81 +8,9 @@
 #include <generator>
 #include <stack>
 #include "classes.h"
+#include "tools.h"
 
-template<typename TT>
-class onDelete 
-{
-public:
-	onDelete(TT&& fn)
-		: m_fn(std::move(fn))
-	{
-
-	}
-	
-	onDelete(const onDelete<TT>& fn) = delete;
-	onDelete& operator=(const onDelete<TT>& o) = delete;
-
-	TT m_fn;
-
-	~onDelete<TT>()
-	{
-		m_fn();
-	}
-};
-
-struct ConsumableSpan
-{
-private:
-	std::stack<std::span<const Token>> m_savepoints;
-	std::span<const Token> m_span;
-
-public:
-
-	ConsumableSpan(std::span<Token> s)
-		: m_span(s)
-	{
-
-	}
-
-	auto CreateSavePoint()
-	{
-		m_savepoints.push(m_span);
-		return onDelete([span = m_span,&savepoints = m_savepoints]
-			{
-				if (savepoints.top().data() == span.data())
-				{
-					savepoints.pop();
-				}
-			});
-	};
-
-	void RestoreLastSavePoint()
-	{
-		m_span = m_savepoints.top();
-	}
-
-	void DeleteLastSavePoint()
-	{
-		m_savepoints.pop();
-	}
-
-	bool IsEmpty() const
-	{
-		return m_span.empty();
-	}
-
-	const Token& Peek()
-	{
-		return m_span.front();
-	}
-
-	Token Consume()
-	{
-		auto& s = m_span[0];
-		m_span = m_span.subspan(1);
-		return s;
-	}
-};
+using ConsumableSpan = xtd::ConsumableSpan<Token>;
 
 
 template<typename T>

@@ -5,6 +5,27 @@
 
 namespace xtd
 {
+	template<typename TT>
+	class onDelete
+	{
+	public:
+		onDelete(TT&& fn)
+			: m_fn(std::move(fn))
+		{
+
+		}
+
+		onDelete(const onDelete<TT>& fn) = delete;
+		onDelete& operator=(const onDelete<TT>& o) = delete;
+
+		TT m_fn;
+
+		~onDelete<TT>()
+		{
+			m_fn();
+		}
+	};
+
 	template<class T>
 	struct ConsumableSpan
 	{
@@ -55,6 +76,7 @@ namespace xtd
 			return s;
 		}
 
+		
 
 	};
 

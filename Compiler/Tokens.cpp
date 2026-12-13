@@ -8,6 +8,7 @@
 #include <functional>
 #include <array>
 #include <ranges>
+#include "Errors.h"
 
 namespace
 {
@@ -20,7 +21,7 @@ bool IsEqual(std::span<const wchar_t> sp, std::wstring_view w)
 }
 
 std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
-{	
+{
 	auto location = SourceLocation::Zero();
 
 	while (not text.GetSavePoint().empty())
@@ -164,6 +165,10 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 
 		if (not once and not text.GetSavePoint().empty())
 		{
+			Out::Print(Info::Empty()
+				.WithMsg(msgs::SkippedToken::WithToken(text.GetSavePoint().front()))
+				.WithSeverity(Severity::unspecified));
+
 			co_yield Trash{text.DropOne(),location};
 			location = location.WithChars(1);
 		}
