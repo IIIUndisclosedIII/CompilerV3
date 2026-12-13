@@ -5,6 +5,18 @@
 
 namespace nsContextFree
 {
+template<class T>
+std::wstring FoldToString(const std::vector<T>& s)
+{
+	std::wstring w;
+
+	for (const auto& k : s)
+	{
+		w += k.ToString() + L",";
+	}
+
+	return w;
+}
 
 class ref final : public Literal
 {
@@ -29,7 +41,6 @@ private:
 	{
 	}
 
-	std::wstring ToString() const;
 
 
 	xtd::indirect<TT> m_invokeable;
@@ -37,6 +48,7 @@ private:
 
 public:
 
+	std::wstring ToString() const;
 	static invoke<TT> FromParts(TT invokable, std::vector<TT> args)
 	{
 		return invoke(std::move(invokable), std::move(args));
@@ -53,21 +65,18 @@ private:
 	{
 	}
 
-	std::wstring ToString() const;
-
-
 	xtd::indirect<TT> m_condition;
 	xtd::indirect<TT> m_trueCase;
 
+
 public:
 
+	std::wstring ToString() const;
 	static controlFlow<TT> FromParts(xtd::indirect<TT> condition, xtd::indirect<TT> trueCase)
 	{
 		return controlFlow<TT>(std::move(condition), std::move(trueCase));
 	}
 };
-
-
 
 template<typename TT>
 class declare final
@@ -80,10 +89,13 @@ public:
 	}
 
 public:
+	std::wstring ToString() const
+	{
+		return L"declare<" + m_type->ToString() + L"," + m_name.ToString() + L">";
+	}
 	xtd::indirect<TT> m_type;
 	ref m_name;
 };
-
 
 template<typename TT>
 class lambda final
@@ -99,6 +111,12 @@ private:
 
 	}
 public:
+
+	std::wstring ToString() const
+	{
+		return L"lambda<" + FoldToString(m_args)+ L"," + FoldToString(m_body) + L">";
+	}
+
 	static lambda<TT> FromParts(std::vector<TT> args, std::vector<TT> body)
 	{
 		return lambda<TT>(args, body);
@@ -107,7 +125,6 @@ public:
 };
 
 class ISemantics;
-
 template<typename TT> using TSemanticV = xtd::OneOf<controlFlow<TT>, ref,invoke<TT>,declare<TT>, lambda<TT>>;
 
 class ISemantics : public TSemanticV<ISemantics>
@@ -140,6 +157,12 @@ template<typename TT>
 inline std::wstring invoke<TT>::ToString() const
 {
 	return L"invoke(" + m_invokeable->ToString() + L"," + FoldToString(m_arguments) + L")";
+}
+
+template<typename TT>
+inline std::wstring controlFlow<TT>::ToString() const
+{
+	return L"conditional<" + m_condition->ToString() + L"," + m_trueCase->ToString() + L">";
 }
 
 }

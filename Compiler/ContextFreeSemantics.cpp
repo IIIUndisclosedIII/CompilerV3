@@ -3,108 +3,95 @@
 namespace nsContextFree
 {
 
-	ISemantics FromHierarchy(const Invocation<IExpression>& incov)
-	{
-		auto literal = FromHierarchy(incov.GetLiteral());
-		auto sequence = FromHierarchy(incov.GetSequence());
+ISemantics FromHierarchy(const Invocation<IExpression>& incov)
+{
+	auto literal = FromHierarchy(incov.GetLiteral());
+	auto sequence = FromHierarchy(incov.GetSequence());
 
-		return ISemantics(invoke<ISemantics>::FromParts(std::move(literal), std::move(sequence)));
+	return ISemantics(invoke<ISemantics>::FromParts(std::move(literal), std::move(sequence)));
+}
+
+std::vector<ISemantics> FromHierarchy(const Sequence<IExpression>& seq)
+{
+	std::vector<ISemantics> womp;
+
+	for (const auto& s : seq.GetSequence())
+	{
+		womp.push_back(FromHierarchy(s));
 	}
+	return womp;
+}
 
-	std::vector<ISemantics> FromHierarchy(const Sequence<IExpression>& seq)
+std::vector<ISemantics> FromHierarchy(const UnorderedCollection<IExpression>& seq)
+{
+	std::vector<ISemantics> womp;
+
+	for (const auto& s : seq.GetCollection())
 	{
-		std::vector<ISemantics> womp;
-
-		for (const auto& s : seq.GetSequence())
-		{
-			womp.push_back(FromHierarchy(s));
-		}
-		return womp;
+		womp.push_back(FromHierarchy(s));
 	}
+	return womp;
+}
 
-	std::vector<ISemantics> FromHierarchy(const UnorderedCollection<IExpression>& seq)
-	{
-		std::vector<ISemantics> womp;
-
-		for (const auto& s : seq.GetCollection())
-		{
-			womp.push_back(FromHierarchy(s));
-		}
-		return womp;
-	}
-
-	ISemantics FromHierarchy(const Declaration<IExpression>& seq)
-	{
-		declare<ISemantics> d(xtd::indirect<ISemantics>::FromValue(FromHierarchy(*seq.m_typeExpression)),*FromHierarchy(seq.m_name).As<ref>());
+ISemantics FromHierarchy(const Declaration<IExpression>& seq)
+{
+	declare<ISemantics> d(xtd::indirect<ISemantics>::FromValue(FromHierarchy(*seq.m_typeExpression)),*FromHierarchy(seq.m_name).As<ref>());
 	
-		return ISemantics(d);
-	}
+	return ISemantics(d);
+}
 
-	ISemantics FromHierarchy(const Literal& seq)
-	{
-		return ISemantics(ref(seq));
-	}
+ISemantics FromHierarchy(const Literal& seq)
+{
+	return ISemantics(ref(seq));
+}
 
-	ISemantics FromHierarchy(const ExpressionHole& hole)
-	{
-		return ISemantics(ref(L"emptynode"));
-	}
+ISemantics FromHierarchy(const ExpressionHole& hole)
+{
+	return ISemantics(ref(L"emptynode"));
+}
 
-	ISemantics FromHierarchy(const FunctionLiteral<IExpression>& function)
-	{
-		const auto args = FromHierarchy(function.GetArgs());
-		const auto body = FromHierarchy(function.GetBody());
+ISemantics FromHierarchy(const FunctionLiteral<IExpression>& function)
+{
+	const auto args = FromHierarchy(function.GetArgs());
+	const auto body = FromHierarchy(function.GetBody());
 
-		return lambda<ISemantics>::FromParts(args, body);
-	}
+	return lambda<ISemantics>::FromParts(args, body);
+}
 
-	ISemantics FromHierarchy(const ExpressionClumb<IExpression>& function)
-	{
-		return FromHierarchy(function.m_exprs[0]);
-	}
+ISemantics FromHierarchy(const ExpressionClumb<IExpression>& function)
+{
+	return FromHierarchy(function.m_exprs[0]);
+}
 
-	ISemantics FromHierarchy(const HIfExpression<IExpression>& hole)
-	{
-		auto a = FromHierarchy(*hole.m_if);
-		auto b = FromHierarchy(*hole.m_body);
+ISemantics FromHierarchy(const HIfExpression<IExpression>& hole)
+{
+	auto a = FromHierarchy(*hole.m_if);
+	auto b = FromHierarchy(*hole.m_body);
 
-		return ISemantics(controlFlow<ISemantics>::FromParts(xtd::indirect<ISemantics>::FromValue(a),
-															 xtd::indirect<ISemantics>::FromValue(b)));
-	}
+	return ISemantics(controlFlow<ISemantics>::FromParts(xtd::indirect<ISemantics>::FromValue(a),
+														 xtd::indirect<ISemantics>::FromValue(b)));
+}
 
-	ISemantics FromHierarchy(const IExpression& expr)
-	{
-		return expr.Invoke([](const auto& p) -> ISemantics
-			{
-				if constexpr (std::same_as<ISemantics, decltype(FromHierarchy(p))>)
-					return FromHierarchy(p);
-				else throw std::logic_error("");
-
-			});
-	}
-
-	ISemantics Semantics::BuildSemantics(std::wstring_view text)
-	{
-		const auto hierarch = Precedences::BuildHierarchy(text);
-		return FromHierarchy(hierarch);
-	}
-	std::wstring FoldToString(std::span<const ISemantics> s)
-	{
-		std::wstring w;
-
-		for (const auto& k : s)
+ISemantics FromHierarchy(const IExpression& expr)
+{
+	return expr.Invoke([](const auto& p) -> ISemantics
 		{
-			w += k.ToString() + L",";
-		}
+			if constexpr (std::same_as<ISemantics, decltype(FromHierarchy(p))>)
+				return FromHierarchy(p);
+			else throw std::logic_error("");
+		});
+}
 
-		return w;
-	}
+ISemantics Semantics::BuildSemantics(std::wstring_view text)
+{
+	const auto hierarch = Precedences::BuildHierarchy(text);
+	return FromHierarchy(hierarch);
+}
 
-	std::wstring ISemantics::ToString() const
-	{
-		if (const auto* const p = As<ref>())
-			return L"";
 
-		throw std::exception();
-	}
+std::wstring ISemantics::ToString() const
+{
+	return Invoke([](const auto& s) {return s.ToString();});
+}
+
 }

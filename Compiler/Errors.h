@@ -42,7 +42,7 @@ enum class Severity
 class Info
 {
 	Msg m_msg;
-	Severity m_severity;
+	Severity m_severity = Severity::unspecified;
 public:
 
 	static Info Empty()
@@ -105,8 +105,9 @@ class Highlight
 class Out
 {
 private:
-	static std::vector<std::tuple<std::source_location,Info>> m_logs;
-	static std::vector<Highlight> m_highlights;
+
+	static inline std::vector<std::tuple<std::source_location,Info>> m_logs;
+	static inline std::vector<Highlight> m_highlights;
 
 public:
 	static void Print(const Info& msg, std::source_location s = std::source_location::current())

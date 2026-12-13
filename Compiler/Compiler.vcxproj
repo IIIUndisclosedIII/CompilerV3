@@ -141,6 +141,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="classes.h" />
+    <ClInclude Include="Errors.h" />
     <ClInclude Include="Semantics.h" />
     <ClInclude Include="HigherSyntacticStructures.h" />
     <ClInclude Include="Precedences.h" />
