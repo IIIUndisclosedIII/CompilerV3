@@ -88,11 +88,17 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 			co_yield EndStatemnet{location};
 			location = location.WithChars(1);
 		}
-		if (text.ReadFixed(L"\r\n") or text.ReadFixed(L'\n'))
+		if (text.ReadFixed(L"\r\n"))
 		{
 			once = true;
 			co_yield NewLine{location};
-			location = location.WithChars(1).WithNewLine();
+			location = location.WithChars(1).WithWindowsNewLine();
+		}
+		if (text.ReadFixed(L"\n"))
+		{
+			once = true;
+			co_yield NewLine{location};
+			location = location.WithChars(1).WithLinuxNewLine();
 		}
 		if (text.ReadFixed(L"//-"))
 		{

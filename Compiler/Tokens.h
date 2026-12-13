@@ -42,7 +42,7 @@ public:
 		copy.m_offset += columnoffset;		
 		return copy;
 	}
-	SourceLocation WithNewLine() const
+	SourceLocation WithLinuxNewLine() const
 	{
 		auto copy = *this;
 		copy.m_column = 0;
@@ -50,6 +50,16 @@ public:
 		copy.m_offset++;
 		return copy;
 	}
+	SourceLocation WithWindowsNewLine() const
+	{
+		auto copy = *this;
+		copy.m_column = 0;
+		copy.m_line++;
+		copy.m_offset++;
+		copy.m_offset++;
+		return copy;
+	}
+
 };
 
 class OpenList final
