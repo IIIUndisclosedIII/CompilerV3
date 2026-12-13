@@ -237,7 +237,14 @@ public:
 		static Out out;
 		return out;
 	}
-
+	
+	static Out& GetTrashBin()
+	{
+		static Out out;
+		out.Clear();
+		return out;
+	}
+	
 	void Print(const Info& msg, std::source_location s = std::source_location::current())
 	{
 		m_logs.push_back(std::tuple(s, msg));

@@ -265,7 +265,7 @@ public:
 
 	xtd::SourceRange GetSourceRange() const
 	{
-		return xtd::SourceRange::FromLocation(m_location).WithLength(5);
+		return xtd::SourceRange::FromLocation(m_location).WithLength(2);
 	}
 };
 class OperatorAnd final
@@ -279,7 +279,7 @@ public:
 
 	xtd::SourceRange GetSourceRange() const
 	{
-		return xtd::SourceRange::FromLocation(m_location).WithLength(5);
+		return xtd::SourceRange::FromLocation(m_location).WithLength(3);
 	}
 };
 
@@ -666,7 +666,7 @@ public:
 	
 	static std::vector<Token> TokenizeImmediate(std::wstring_view);
 	
-	static std::generator<Token> Simplify(std::generator<Token>);
+	static std::generator<Token> Simplify(std::generator<Token>, Out& out);
 	static std::generator<Token> GenerateFromSource(std::wstring_view text);
 
 	static std::wstring ToString(std::wstring_view source);
