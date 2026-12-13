@@ -178,12 +178,12 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 				co_yield If{location};
 				location = location.WithChars(2);
 			}
-			if (IsEqual(name,L"or"))
+			else if (IsEqual(name,L"or"))
 			{
 				co_yield Operator(OperatorOr{ location });
 				location = location.WithChars(2);
 			}
-			if (IsEqual(name,L"and"))
+			else if (IsEqual(name,L"and"))
 			{
 				co_yield Operator(OperatorAnd{ location });
 				location = location.WithChars(3);
