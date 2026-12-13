@@ -399,7 +399,7 @@ public:
 
 	std::wstring ToString() const
 	{
-		return std::wstring(L"Value<") + this->Invoke([](auto&& v) {return Tokens::ToString(Token(v)); }) + std::wstring(L">");
+		return std::wstring(L"Value<") + this->Invoke([](auto&& v) {return Token(v).ToString(); }) + std::wstring(L">");
 	}
 
 

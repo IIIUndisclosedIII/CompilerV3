@@ -5,11 +5,18 @@
 #include <string>
 #include <map>
 #include "classes.h"
+#include <format>
+#include <filesystem>
 
 namespace msgs
 {
 	class UnspecifiedError
 	{
+	public:
+		std::wstring ToString() const
+		{
+			return L"Unspecified error";
+		}
 	};
 
 	class SkippedToken
@@ -25,13 +32,25 @@ namespace msgs
 		{
 			return SkippedToken(w);
 		}
+		
+		std::wstring ToString() const
+		{
+			return std::format(L"Skipped unknown token: {}", m_token);
+		}
 	};
 }
 
-class Msg : xtd::OneOf<msgs::UnspecifiedError, msgs::SkippedToken>
+class Msg : public xtd::OneOf<msgs::UnspecifiedError, msgs::SkippedToken>
 {
 public:
 	using xtd::OneOf<msgs::UnspecifiedError, msgs::SkippedToken>::OneOf;
+	std::wstring ToString() const
+	{
+		return Invoke([](const auto& msg) -> std::wstring
+			{
+				return msg.ToString();
+			});
+	}
 };
 
 enum class Severity
@@ -64,6 +83,10 @@ public:
 		return c;
 	}
 
+	std::wstring ToString() const
+	{
+		return m_msg.ToString();
+	}
 
 };
 class Highlight
@@ -114,9 +137,24 @@ public:
 	{
 		m_logs.push_back(std::tuple(s, msg));
 	}
-
 	static void Highlight(Highlight l)
 	{		
 		m_highlights.push_back(l);
 	}
+
+	static std::wstring AsOutputLine(const std::source_location& l)
+	{
+		const std::string_view fn(l.function_name());
+		return std::format(L"{} {} {}", std::filesystem::path(l.file_name()).wstring(),std::wstring(fn.begin(), fn.end()),l.line());
+	}
+	static std::wstring AsOutputLog()
+	{
+		std::wstring r;
+		for (const auto& [s, info] : m_logs)
+		{
+			r += AsOutputLine(s) + info.ToString() + L"\r\n";
+		}
+		return r;
+	}
+
 };

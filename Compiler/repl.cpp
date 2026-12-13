@@ -10,6 +10,7 @@
 #include <ostream>
 #include <string>
 #include "ContextFreeSemantics.h"
+#include "Errors.h"
 
 namespace fs = std::filesystem;
 
@@ -43,6 +44,7 @@ int main()
 	static constexpr auto StructuresPath = R"(C:\Users\HP\Desktop\testing\structures.out)";
 	static constexpr auto HierarchyPath = R"(C:\Users\HP\Desktop\testing\hierarchy.out)";
 	static constexpr auto SemanticsPath = R"(C:\Users\HP\Desktop\testing\semantics.out)";
+	static constexpr auto LogPath = R"(C:\Users\HP\Desktop\testing\log.out)";
     
     watchFile(PATH, [&]
         {
@@ -64,6 +66,11 @@ int main()
             const auto semantics = nsContextFree::Semantics::BuildSemantics(fileContent).ToString();
             std::wofstream semanticFile(SemanticsPath, std::ios::binary);
             semanticFile.write(semantics.data(), semantics.size());         
+            
+            const auto logs = Out::AsOutputLog();
+            std::wofstream logFile(LogPath, std::ios::binary);
+            logFile.write(logs.data(), logs.size());
+
           });
 
 }

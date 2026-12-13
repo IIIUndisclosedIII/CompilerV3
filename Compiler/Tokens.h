@@ -40,73 +40,132 @@ class OpenList final
 {
 public:
 	SourceLocation m_location;
+
+	std::wstring ToString() const
+	{
+		return L"[";
+	}
 };
 class CloseList final
 {
 public:
 	SourceLocation m_location;
+	
+	std::wstring ToString() const
+	{
+		return L"]";
+	}
 };
 class OpenBlock final
 {
 public:
 	SourceLocation m_location;
+	
+	std::wstring ToString() const
+	{
+		return L"{";
+	}
 };
 class CloseBlock final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"}";
+	}
 };
 class OpenTuple final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"(";
+	}
 };
 class CloseTuple final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L")";
+	}
 };
 
 class OperatorDot final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L".";
+	}
 };
 class OperatorAccess final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"::";
+	}
 };
 class OperatorImpl final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"=>";
+	}
 };
 class OperatorMaybe final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"maybe";
+	}
 };
 class OperatorEval final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"eval";
+	}
 };
 class OperatorAssign final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"=";
+	}
 };
 class OperatorTrash final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"trash";
+	}
 };
 
 class OperatorWith final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"with";
+	}
 };
 
 using TOperatorBaseType = xtd::OneOf<OperatorDot,OperatorAccess,OperatorImpl,OperatorMaybe,OperatorEval,OperatorWith,OperatorAssign,OperatorTrash>;
@@ -114,83 +173,139 @@ class Operator final : public TOperatorBaseType
 {
 public:
 	TOperatorBaseType::OneOf;
+	std::wstring ToString() const
+	{
+		return Invoke([](const auto& t) {return t.ToString(); });
+	}
 };
 
 class Name final : public std::wstring
 {
 public:
 	SourceLocation m_location;
+	
+	std::wstring ToString() const
+	{
+		return *this;
+	}
 };
 class EndStatemnet final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L";";
+	}
 };
 class Separator final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L",";
+	}
 };
 class If final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"if";
+	}
 };
 class Eof final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"";
+	}
 };
 class OpenDependent final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"<";
+	}
 };
 class CloseDependent final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L">";
+	}
 };
 class NewLine final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"\r\n";
+	}
 };
 class OpenRangeComment final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"//*";
+	}
 };
 class CloseRangeComment final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"*//";
+	}
 };
 class StartLineComment final
 {
 public:
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"/*";
+	}
 };
 class Trash final
 {
 public:
 	wchar_t m_trash;
 	SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return (std::wstring(L"<") + m_trash) + L">";
+	}
 };
-
 class Numeric final
 {
-
+	std::wstring ToString() const
+	{
+		return L"number";
+	}
 };
-
 class String final
 {
-
+	std::wstring ToString() const
+	{
+		return L"string";
+	}
 };
 
 class CCharacterSpan
 {
-
 	std::wstring_view m_span;
 public:
 	explicit CCharacterSpan(std::span<const wchar_t> span)
@@ -295,7 +410,6 @@ public:
 
 };
 
-
 using TTokenBase =
 xtd::OneOf<If,Operator, OpenList, CloseList, OpenBlock, CloseBlock, OpenTuple, CloseTuple, Name, EndStatemnet, Separator, OpenDependent, CloseDependent, Eof, Trash, OpenRangeComment, CloseRangeComment, StartLineComment, NewLine>;
 
@@ -307,6 +421,11 @@ class Token final : public TTokenBase
 	bool IsSemantic() const
 	{
 		return this->Is<xtd::TypeCollection<Operator,OpenList,OpenBlock,CloseBlock,OpenTuple,CloseTuple,Name,EndStatemnet,Separator,OpenDependent,CloseDependent,If>>();
+	}
+	
+	std::wstring ToString() const
+	{
+		return Invoke([](const auto& token) {return token.ToString(); });
 	}
 	
 };
@@ -323,64 +442,7 @@ public:
 	
 	static std::generator<Token> Simplify(std::generator<Token>);
 	static std::generator<Token> GenerateFromSource(std::wstring_view text);
-	static std::wstring ToString(Token token)
-	{
-		if (const auto name = token.As<Name>())
-			return std::wstring(L"Name<") + *name + std::wstring(L">");
 
-		if (token.As<OpenTuple>())
-			return L"<(>";
-
-		if (token.As<If>())
-			return L"<if>";
-
-		if (token.As<CloseTuple>())
-			return L"<)>";
-
-		if (token.As<OpenList>())
-			return L"<[>";
-
-		if (token.As<CloseList>())
-			return L"<]>";
-
-		if (token.As<OpenBlock>())
-			return L"<{>";
-
-		if (token.As<CloseBlock>())
-			return L"<}>";
-		
-		if (token.As<CloseRangeComment>())
-			return L"<*//>";
-
-		if (token.As<OpenRangeComment>())
-			return L"<//*>";
-
-		if (token.As<StartLineComment>())
-			return L"<//->";
-
-		if (token.As<Separator>())
-			return L"<,>";
-		
-		if (token.As<EndStatemnet>())
-			return L"<;>";
-		
-		if (token.As<OpenDependent>())
-			return L"<<>";
-		
-		if (token.As<CloseDependent>())
-			return L"<<>";
-		
-		if (token.As<Trash>())
-			return std::wstring(L"Trash<") + token.As<Trash>()->m_trash + L">";
-
-		if (token.As<NewLine>())
-			return L"\r\n";
-
-		if (token.As<Eof>())
-			return L"";
-
-		throw std::exception();
-	}
 	static std::wstring ToString(std::wstring_view source);
 	static std::wstring ToString(std::span<Token> source);
 };

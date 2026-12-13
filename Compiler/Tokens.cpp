@@ -112,10 +112,16 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 			co_yield CloseRangeComment{location};
 			location = location.WithChars(3);
 		}
-		if (text.ReadFixed(L"."))
+		if (text.ReadFixed(L'.'))
 		{
 			once = true;
 			co_yield Operator(OperatorDot { location });
+			location = location.WithChars(1);
+		}
+		if (text.ReadFixed(L'='))
+		{
+			once = true;
+			co_yield Operator(OperatorAssign { location });
 			location = location.WithChars(1);
 		}
 		if (text.ReadFixed(L"::"))
@@ -255,7 +261,7 @@ std::wstring Tokens::ToString(std::wstring_view source)
 	std::wstring string;
 	for (const auto token : GenerateFromSource(source))
 	{
-		string.append_range(Tokens::ToString(token));
+		string.append_range(token.ToString());
 		string.append(L" ");
 	}
 	return string;
@@ -265,7 +271,7 @@ std::wstring Tokens::ToString(std::span<Token> source)
 	std::wstring string;
 	for (const auto& w : source)
 	{
-		string += Tokens::ToString(w);
+		string += w.ToString();
 	}
 	return string;
 }

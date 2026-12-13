@@ -17,9 +17,7 @@ std::wstring Structures::ParseToString(std::wstring_view text)
 		}
 	}
 
-	std::span<Token> k = tokens;
-	ConsumableSpan tk(k);
-	const auto value = Tokens::ToString(k);
+	ConsumableSpan tk(tokens);
 	return Expression::Read(tk).transform(&Expression::ToString).value_or(EMPTY);
 }
 
