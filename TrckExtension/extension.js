@@ -10,13 +10,14 @@ function activate(context)
 {
     console.log("Trck extension activated");
 
-    const colors = [
-        "#919191", // Punctuation
-        "#d36928", // Compile-time operators
-        "#dbe5ea", // Names
-        "#1b5c91", // Operators
-        "#DCDCAA"  // Other
-    ];
+  const colors = [
+    "#919191", // 0 Punctuation
+    "#dbe5ea", // 1 Runtime name
+    "#d36928", // 2 Compile-time operator
+    "#1b5c91", // 3 Runtime operator
+    "#DCDCAA", // 4 Compile-time name
+    "#F44747"  // 5 Implicit empty node
+];
 
     const decorations = colors.map(color =>
         vscode.window.createTextEditorDecorationType({

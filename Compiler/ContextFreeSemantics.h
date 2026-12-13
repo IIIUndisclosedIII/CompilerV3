@@ -22,6 +22,7 @@ class ref final : public Literal
 {
 public:
 	using Literal::Literal;
+
 	ref(const Literal& l) : Literal(l) {};
 
 	static ref FromString(std::wstring_view m)

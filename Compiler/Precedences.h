@@ -14,7 +14,8 @@ using xtd::SourceRange;
 
 class Identifier final : public std::wstring
 {
-    xtd::SourceRange m_souceRange;
+    using std::wstring::wstring;
+    xtd::SourceRange m_souceRange{};
 
 public:
     xtd::SourceRange GetSourceRange() const
@@ -22,12 +23,18 @@ public:
         return m_souceRange;
     }
 
+    Identifier WithSourceRange(xtd::SourceRange r)
+    {
+        auto c = *this;
+        c.m_souceRange = r;
+        return c;
+    }
+
     void GatherHighlights(Out& out) const
     {
         return;
     }
 
-    using std::wstring::wstring;
 };
 
 class InfixPlusOperator final

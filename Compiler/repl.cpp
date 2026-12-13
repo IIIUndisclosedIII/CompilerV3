@@ -70,11 +70,11 @@ int main()
             structuresfile.write(expressionstring.data(), expressionstring.size());         
             
             const auto hierch = Precedences::BuildHierarchy(*expression);
+            hierch.GatherHighlights(Out::GetStandardOut());
             const auto hirarchstring = hierch.ToString();
 
             std::wofstream hierchfile(HierarchyPath, std::ios::binary);
             hierchfile.write(hirarchstring.data(), hirarchstring.size());
-
 
             const auto semantics = nsContextFree::FromHierarchy(hierch);
             const auto semanticstring = semantics.ToString();

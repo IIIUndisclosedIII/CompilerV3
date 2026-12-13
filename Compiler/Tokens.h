@@ -19,9 +19,9 @@ public:
 		return L"[";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 
 };
@@ -35,9 +35,9 @@ public:
 		return L"]";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 
 };
@@ -51,9 +51,9 @@ public:
 		return L"{";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 class CloseBlock final
@@ -64,9 +64,9 @@ public:
 	{
 		return L"}";
 	}
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 class OpenTuple final
@@ -78,9 +78,9 @@ public:
 		return L"(";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 class CloseTuple final
@@ -92,9 +92,9 @@ public:
 		return L")";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 
@@ -107,9 +107,9 @@ public:
 		return L".";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 class OperatorAccess final
@@ -121,9 +121,9 @@ public:
 		return L"::";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 2 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(2);
 	}
 };
 class OperatorImpl final
@@ -135,9 +135,9 @@ public:
 		return L"=>";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 2 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(2);
 	}
 };
 class OperatorMaybe final
@@ -150,9 +150,9 @@ public:
 		return L"maybe";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 5 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(5);
 	}
 };
 class OperatorEval final
@@ -164,9 +164,9 @@ public:
 		return L"eval";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 4 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(4);
 	}
 };
 class OperatorAssign final
@@ -178,9 +178,9 @@ public:
 		return L"=";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 class OperatorTrash final
@@ -192,9 +192,9 @@ public:
 		return L"trash";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 5 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(5);
 	}
 };
 
@@ -207,9 +207,9 @@ public:
 		return L"with";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 4 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(4);
 	}
 };
 
@@ -223,7 +223,7 @@ public:
 		return Invoke([](const auto& t) {return t.ToString(); });
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
 		return Invoke([](const auto& p) {return p.GetSourceRange(); });
 	}
@@ -239,9 +239,9 @@ public:
 		return *this;
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + this->size()};
+		return xtd::SourceRange::FromLocation(m_location).WithLength(size());
 	}
 };
 class EndStatemnet final
@@ -253,9 +253,9 @@ public:
 		return L";";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 class Separator final
@@ -266,9 +266,9 @@ public:
 	{
 		return L",";
 	}
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 class If final
@@ -279,9 +279,9 @@ public:
 	{
 		return L"if";
 	}
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 2 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(2);
 	}
 };
 class Eof final
@@ -293,9 +293,9 @@ public:
 		return L"";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(0);
 	}
 };
 class OpenDependent final
@@ -306,9 +306,9 @@ public:
 	{
 		return L"<";
 	}
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 class CloseDependent final
@@ -319,9 +319,9 @@ public:
 	{
 		return L">";
 	}
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 class NewLine final
@@ -333,9 +333,9 @@ public:
 		return L"\r\n";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 2 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 class OpenRangeComment final
@@ -347,9 +347,9 @@ public:
 		return L"//*";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 3 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(3);
 	}
 };
 class CloseRangeComment final
@@ -360,9 +360,9 @@ public:
 	{
 		return L"*//";
 	}
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 3 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(3);
 	}
 };
 class StartLineComment final
@@ -374,9 +374,9 @@ public:
 		return L"/*";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 2 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(2);
 	}
 };
 class Trash final
@@ -388,9 +388,9 @@ public:
 	{
 		return (std::wstring(L"<") + m_trash) + L">";
 	}
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 class Numeric final
@@ -401,9 +401,9 @@ class Numeric final
 	{
 		return L"number";
 	}
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 class String final
@@ -415,9 +415,9 @@ class String final
 		return L"string";
 	}
 
-	std::tuple<int, int> GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
-		return std::tuple{ m_location.GetOffset(), m_location.GetOffset() + 1 };
+		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
 
@@ -558,7 +558,7 @@ class Token final : public TTokenBase
 		return Is<Operator, xtd::TypeCollection<OperatorAccess, OperatorEval, OperatorMaybe>>();
 	}
 
-	std::tuple<int,int>	GetSourceRange() const
+	xtd::SourceRange GetSourceRange() const
 	{
 		return Invoke([](const auto& p) {return p.GetSourceRange(); });
 	}
@@ -592,14 +592,13 @@ public:
 
 		for (const auto& t : source)
 		{
-			auto [f1, f2] = t.GetSourceRange();
 			o.AddHighlight(Highlight::Empty()
 				.WithColor(t.IsPuctuation()		     ? COL_Punctuation :
 					       t.IsCompileTimeOperator() ? COL_CompileTimeOperator :
 						   t.Is<Name>()              ? COL_RuntimeName :
 						   t.Is<Operator>()          ? COL_RuntimeOperator:
 													   COL_Punctuation)
-				.WithLocation(f1,f2));
+				.WithLocation(t.GetSourceRange()));
 		}
 
 		return o.GetHiglightsAsJson();
@@ -611,15 +610,13 @@ public:
 
 		for (const auto& t : source)
 		{
-			auto [f1, f2] = t.GetSourceRange();
-
 			o.AddHighlight(Highlight::Empty()
 				.WithColor(t.IsPuctuation() ? COL_Punctuation :
 					t.IsCompileTimeOperator() ? COL_CompileTimeOperator :
 					t.Is<Name>() ? COL_RuntimeName :
 					t.Is<Operator>() ? COL_RuntimeOperator :
 					COL_Punctuation)
-				.WithLocation(f1, f2));
+				.WithLocation(t.GetSourceRange()));
 		}
 	}	
 	static std::vector<Token> OnlySemantic(std::span<const Token> tokens)

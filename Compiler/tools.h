@@ -139,6 +139,21 @@ namespace xtd
 	public:
 		SourceLocation m_start;
 		SourceLocation m_end;
+
+		static SourceRange FromLocation(const SourceLocation& l)
+		{
+			return SourceRange{.m_start = l};
+		}
+
+		SourceRange WithLength(std::uint32_t l) const
+		{
+			auto c = *this;
+			c.m_end = c.m_start;
+			c.m_end = c.m_end.WithChars(l);
+			return c;
+		}
+
+
 	};
 
 

@@ -415,6 +415,10 @@ public:
 		return std::wstring(L"Value<") + this->Invoke([](auto&& v) {return Token(v).ToString(); }) + std::wstring(L">");
 	}
 
+	xtd::SourceRange GetSourceRange() const
+	{
+		return Invoke([](const auto& w) {return w.GetSourceRange(); });
+	}
 
 };
 

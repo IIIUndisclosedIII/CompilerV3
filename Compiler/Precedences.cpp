@@ -269,8 +269,7 @@ IExpression Precedences::FromPreParser(const HssLeafExpression<HssExpression>& l
 Literal Precedences::FromPreParser(const HssValue& value)
 {
     if (const Name* m = value.m_value.As<Name>())
-        return Identifier(*m);
-
+        return Identifier(*m).WithSourceRange(m->GetSourceRange());
 
     if (const Operator* o = value.m_value.As<Operator>())
     {
