@@ -81,6 +81,15 @@ private:
 
 public:
 
+	const TT& GetCondition() const
+	{
+		return *m_condition;
+	}
+	const TT& GetTrueCase() const
+	{
+		return *m_condition;
+	}
+
 	std::wstring ToString() const;
 	static controlFlow<TT> FromParts(xtd::indirect<TT> condition, xtd::indirect<TT> trueCase)
 	{
@@ -121,6 +130,16 @@ private:
 
 	}
 public:
+
+	const std::vector<TT>& GetArgs() const
+	{
+		return m_args;
+	}
+
+	const std::vector<TT>& GetBody() const
+	{
+		return m_body;
+	}
 
 	std::wstring ToString() const
 	{

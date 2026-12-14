@@ -19,13 +19,7 @@ namespace nsExpression
 
 
 class Expression;
-
 class Declaration;
-class u8_type
-{
-public:
-    Expression* m_parent = nullptr;
-};
 class empty_type
 {
 public:
@@ -88,12 +82,34 @@ public:
     xtd::indirect<Expression> m_body;
     std::vector<Expression> m_genericParameters;
 };
+class bit_type final
+{
+public:
+    Expression* m_parent = nullptr;
+};
 
-using TValueExpressionBase = xtd::OneOf<u8_type, empty_type, unit_type,tuple, type_type, label_type, one_of, lambda_value, eref_type, borrowed_type>;
+class bit_value final
+{
+public:
+    Expression* m_parent = nullptr;
+    bool m_value = false;
+};
+
+using TValueExpressionBase = xtd::OneOf<bit_type, bit_value, empty_type, unit_type,tuple, type_type, label_type, one_of, lambda_value, eref_type, borrowed_type>;
 
 class ValueExpression final : public TValueExpressionBase
 {
     public:
+    using TEmptyType = empty_type;
+    using TUnitType = unit_type;
+    using TTuple = tuple;
+    using TU8Type = type_type;
+    using TLabelType = label_type;
+    using TOneOf = one_of;
+    using TLambda = lambda_value;
+    using TErefType = eref_type;
+    using TBorrowedType = borrowed_type;
+    
     using TValueExpressionBase::OneOf;
     bool IsTypeValue() const;
     bool IsConstEvalType() const;
@@ -148,7 +164,15 @@ public:
     xtd::indirect<Expression> right;
 };
 
-using TInvokationBase = xtd::OneOf<ReturnInvokation, TemplateInvokation,NamedInvokation, NamespaceAccessInvokation, MemberLookupInvokation>;
+class UnconditionalConversionInvokation final
+{
+public:
+    Expression* m_parent = nullptr;
+    xtd::indirect<Expression> left;
+    xtd::indirect<Expression> right;
+};
+
+using TInvokationBase = xtd::OneOf<ReturnInvokation,TemplateInvokation,NamedInvokation,NamespaceAccessInvokation,MemberLookupInvokation,UnconditionalConversionInvokation>;
 
 class Invokation : public TInvokationBase
 {
@@ -166,11 +190,11 @@ public:
    
 };
 
-class RefName final : public std::string
+class RefName final : public std::wstring
 {
 public:
+    using std::wstring::wstring;
     Expression* m_parent = nullptr;
-    using std::string::string;
 };
 
 class SideEffect final
@@ -207,11 +231,53 @@ class BlockExpression final
 
 class BrachingExpression final
 {
-public:
+private:
     Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_condition;
     xtd::indirect<Expression> m_trueCase;
     xtd::indirect<Expression> m_falseCase;
+
+    BrachingExpression(Expression condition, Expression truec)
+        : m_condition(xtd::indirect<Expression>::FromValue(std::move(condition)))
+        ,m_trueCase(xtd::indirect<Expression>::FromValue(std::move(truec)))
+        ,m_falseCase()
+    {
+
+    }
+public:
+    
+    const Expression& GetCondition() const
+    {
+        return *m_condition;
+    }
+    const Expression& GetTrueCase() const
+    {
+        return *m_trueCase;
+    }
+    const Expression& GetFalseCase() const
+    {
+        return *m_falseCase;
+    }
+    Expression& GetCondition()
+    {
+        return *m_condition;
+    }
+    Expression& GetTrueCase()
+    {
+        return *m_trueCase;
+    }
+    Expression& GetFalseCase()
+    {
+        return *m_falseCase;
+    }
+
+
+    static BrachingExpression FromParts(Expression cond, Expression truecase)
+    {
+        return BrachingExpression(std::move(cond), std::move(truecase));
+    }
+
+
 };
 
 class Eval final
@@ -221,11 +287,21 @@ public:
     xtd::indirect<Expression> m_expression;
 };
 
-using TExpressionBaseType = xtd::OneOf<Declaration, Invokation,ValueExpression, SideEffect, RefName, BlockExpression,BrachingExpression, Eval>;
+using TExpressionBaseType =
+xtd::OneOf<Declaration, Invokation,ValueExpression, SideEffect, RefName, BlockExpression,BrachingExpression, Eval>;
 
 class Expression : public TExpressionBaseType
 {
 public:
+    using TDeclaration = Declaration;
+    using TInvokation = Invokation;
+    using TValueExpression = ValueExpression;
+    using TSideEffect = SideEffect;
+    using TRefName = RefName;
+    using TBlockExpression = BlockExpression;
+    using TBrachingExpression = BrachingExpression;
+    using TEval = Eval;
+
     using TExpressionBaseType::OneOf;
     using DeclarationRef = std::optional<std::reference_wrapper<const Expression>>;
     using ExecutionPath = std::vector<const Expression*>;
@@ -299,9 +375,9 @@ public:
         }
         else if (auto* p = this->As<BrachingExpression>())
         {
-            co_yield *p->m_condition;
-            co_yield *p->m_trueCase;
-            co_yield *p->m_falseCase;
+            co_yield p->GetCondition();
+            co_yield p->GetTrueCase();
+            co_yield p->GetFalseCase();
         }
         else if (auto* p = this->As<Eval>())
         {
@@ -391,9 +467,9 @@ public:
         }
         else if (auto* p = this->As<BrachingExpression>())
         {
-            co_yield *p->m_condition;
-            co_yield *p->m_trueCase;
-            co_yield *p->m_falseCase;
+            co_yield p->GetCondition();
+            co_yield p->GetTrueCase();
+            co_yield p->GetFalseCase();
         }
         else if (auto* p = this->As<Eval>())
         {
@@ -423,23 +499,10 @@ public:
         }
         else if (auto* p = this->As<ValueExpression, lambda_value>())
         {
-            for (auto& parameter : p->m_genericParameters)
-            {
-                co_yield parameter;
-            }
-
-            for (auto& parameter : p->m_parameters)
-            {
-                co_yield parameter;
-            }
-
+            co_yield std::ranges::elements_of(p->m_genericParameters);
+            co_yield std::ranges::elements_of(p->m_parameters);
             co_yield *p->m_returnType;
-
-            for (auto& effect : p->m_effects)
-            {
-                co_yield effect;
-            }
-
+            co_yield std::ranges::elements_of(p->m_effects);
             co_yield *p->m_body;
         }
     }
@@ -652,7 +715,7 @@ inline bool tuple::IsValueTuple() const
 
 inline bool ValueExpression::IsTypeValue() const
 {
-    if (Is<xtd::TypeCollection<u8_type, empty_type, unit_type, type_type, label_type>>())
+    if (Is<xtd::TypeCollection<bit_type, empty_type, unit_type, type_type, label_type>>())
         return true;
 
     if (const auto* r = As<eref_type>())
@@ -690,7 +753,7 @@ inline bool ValueExpression::IsConstEvalType() const
 inline bool ValueExpression::IsConstExprReduced() const
 {
 
-    if (Is<xtd::TypeCollection<u8_type, empty_type, unit_type, type_type, label_type>>())
+    if (Is<xtd::TypeCollection<bit_value,bit_type, empty_type, unit_type, type_type, label_type>>())
         return true;
 
     if (Is<xtd::TypeCollection<eref_type, borrowed_type>>())
@@ -887,7 +950,7 @@ inline Expression::ExecutionPaths Expression::EnumeratePaths(ExecutionPaths path
     // Source paths only. Neither compile-time reduction nor implicit lifecycle operations are executed here.    
     if (const auto* b = As<BrachingExpression>())
     {
-        paths = b->m_condition->EnumeratePaths(std::move(paths));
+        paths = b->GetCondition().EnumeratePaths(std::move(paths));
         
         ExecutionPaths result;
         ExecutionPaths live;
@@ -899,8 +962,8 @@ inline Expression::ExecutionPaths Expression::EnumeratePaths(ExecutionPaths path
         
         if (not live.empty())        
         {
-            auto t = b->m_trueCase->EnumeratePaths(live);
-            auto f = b->m_falseCase->EnumeratePaths(std::move(live));
+            auto t = b->GetTrueCase().EnumeratePaths(live);
+            auto f = b->GetFalseCase().EnumeratePaths(std::move(live));
             
             for (auto& p : t)
             {
@@ -1067,38 +1130,98 @@ class Converions
         return s.Invoke([](const auto& p) {return Converions::FromSemantics(p); });
     }
 
-    static nsExpression::Expression FromControlFlow(const nsContextFree::ISemantics::TControlFlow& s)
+    static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TControlFlow& s)
     {
-        s.m_condition;
-
-        s.m_trueCase;
-
+        return nsExpression::BrachingExpression::FromParts(Converions::FromSemantics(s.GetCondition()), Converions::FromSemantics(s.GetTrueCase()));
     }
 
-    static nsExpression::Expression FromControlFlow(const nsContextFree::ISemantics::TRef& s)
+    static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TRef& s)
     {
+        if (auto p = s.As<Identifier>())
+        {
+            return nsExpression::Expression::TRefName(*p);
+        }
+        else if (auto p = s.As<HOperator>())
+        {
+            if (p->Is<ValueOperator, InfixPlusOperator>())
+            {
 
+            }
+            else if (p->Is<ValueOperator, InfixMinusOperator>())
+            {
+
+            }
+            else if (p->Is<ValueOperator, InfixMultOperator>())
+            {
+
+            }
+            else if (p->Is<ValueOperator, InfixDivOperator>())
+            {
+
+            }
+            else if (p->Is<ValueOperator, InfixAssignOperator>())
+            {
+
+            }
+            else if (p->Is<ValueOperator, InfixDotOperator>())
+            {
+
+            }
+            else if (p->Is<ValueOperator, InfixAsOperator>())
+            {
+
+            }
+            else if (p->Is<ValueOperator, InfixWithOperator>())
+            {
+
+            }
+            else if (p->Is<TypeOperator, ConstPrefixOperator>())
+            {
+
+            }
+            else if (p->Is<TypeOperator, MaybePrefixOperator>())
+            {
+
+            }
+            else if (p->Is<TypeOperator, OrTypeInfixOperator>())
+            {
+
+            }
+            else if (p->Is<TypeOperator, AndTypeInfixOperator>())
+            {
+
+            }
+            else if (p->Is<TypeOperator, AccessTypeInfixOperator >())
+            {
+
+            }
+
+            throw std::logic_error("unknown operator");
+        }
+        else if (auto p = s.As<NumericLiteral>())
+        {
+            return nsExpression::ValueExpression(3);
+        }
     }
 
-    static nsExpression::Expression FromControlFlow(const nsContextFree::ISemantics::TInvoke& s)
-    {
-
-        s.m_invokeable;
-
-        s.m_arguments;
-
+    static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TInvoke& s)
+    {   
+        const auto w = FromSemantics(s.GetInvokable());
+        const auto n = s.GetArguments();
     }
     
-    static nsExpression::Expression FromControlFlow(const nsContextFree::ISemantics::TLambda& s)
+    static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TLambda& s)
     {
-
-        s.m_args;
-
-        s.m_body;
+        const auto& args = s.GetArgs();
+        const auto& body = s.GetBody();
 
     }
 
-    static nsExpression::Expression FromControlFlow(const nsContextFree::ISemantics::TNumeric& s)
+    static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TNumeric& s)
+    {
+
+    }
+    static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TDeclar& s)
     {
 
     }
@@ -1111,7 +1234,63 @@ class Converions
 
 
 
+class ExpressionReducer
+{
+public:
 
+    static nsExpression::Expression Reduce(const nsExpression::Expression& expression)
+    {
+        if (const auto* ref = expression.As<nsExpression::RefName>())
+            return ReduceReference(*ref);
+
+        if (const auto* call = expression.As<nsExpression::Invokation, nsExpression::NamedInvokation>())
+            return ReduceInvocation(*call);
+
+        return expression;
+    }
+
+private:
+
+    static Expression ReduceUnconditionalConversion(const std::vector<Expression>& args)
+    {
+        if (args.size() != 2)
+            throw std::logic_error("Invalid conversion argument count");
+
+        const auto source = Reduce(args[0]);
+        const auto target = Reduce(args[1]);
+
+        if (const auto* number = source.As<UntypedNumeric>())
+        {
+            if (target.Is<ValueExpression, bit_type>())
+            {
+                return NumericToBit(*number);
+            }
+        }
+
+        throw std::logic_error(
+            "Unsupported conversion");
+    }
+
+    static Expression NumericToBit(const UntypedNumeric& number)
+    {
+        bool value = false;
+
+        if (number.m_digits.empty())
+            throw std::logic_error("Empty numeric literal");
+
+        for (const auto digit : number.m_digits)
+        {
+            if (value or (digit != L'0' and digit != L'1'))
+            {
+                throw std::logic_error("Numeric literal not representable as bit");
+            }
+
+            value = digit == L'1';
+        }
+
+        return ValueExpression(bit_value{.m_value = value});
+    }
+};
 
 
 
