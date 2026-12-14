@@ -178,12 +178,12 @@ public:
 };
 class NamespaceAccessInvokation final
 {
-    Expression* m_parent = nullptr;
-    xtd::indirect<Expression> m_left;
-    xtd::indirect<Expression> m_right;
+    nsExpression::Expression* m_parent = nullptr;
+    xtd::indirect<nsExpression::Expression> m_left;
+    xtd::indirect<nsExpression::Expression> m_right;
 
 public:
-    NamespaceAccessInvokation(xtd::indirect<Expression> left,xtd::indirect<Expression> right)
+    NamespaceAccessInvokation(xtd::indirect<nsExpression::Expression> left, xtd::indirect<nsExpression::Expression> right)
         : m_left(std::move(left))
         , m_right(std::move(right))
     {
@@ -1241,78 +1241,134 @@ class Converions
         );
     }
 
-    static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TRef& s)
-    {
-        if (auto p = s.As<Identifier>())
-        {
-            return nsExpression::Expression::TRefName(*p);
-        }
-        else if (auto p = s.As<HOperator>())
-        {
-            if (p->Is<ValueOperator, InfixPlusOperator>())
-            {
-                return nsExpression::Expression::TRefName(L"+");
-            }
-            else if (p->Is<ValueOperator, InfixMinusOperator>())
-            {
-                return nsExpression::Expression::TRefName(L"-");
-            }
-            else if (p->Is<ValueOperator, InfixMultOperator>())
-            {
-                return nsExpression::Expression::TRefName(L"*");
-            }
-            else if (p->Is<ValueOperator, InfixDivOperator>())
-            {
-                return nsExpression::Expression::TRefName(L"/");
-            }
-            else if (p->Is<ValueOperator, InfixAssignOperator>())
-            {
-                return nsExpression::Expression::TRefName(L"=");
-            }
-            else if (p->Is<ValueOperator, InfixDotOperator>())
-            {
-                return nsExpression::Expression::TRefName(L".");
-            }
-            else if (p->Is<ValueOperator, InfixAsOperator>())
-            {
-                return nsExpression::Expression::TRefName(L"as");
-            }
-            else if (p->Is<ValueOperator, InfixWithOperator>())
-            {
-                return nsExpression::Expression::TRefName(L"with");
-            }
-            else if (p->Is<TypeOperator, ConstPrefixOperator>())
-            {
-                return nsExpression::Expression::TRefName(L"const");
-            }
-            else if (p->Is<TypeOperator, MaybePrefixOperator>())
-            {
-                return nsExpression::Expression::TRefName(L"maybe");
-            }
-            else if (p->Is<TypeOperator, OrTypeInfixOperator>())
-            {
-                return nsExpression::Expression::TRefName(L"or");
-            }
-            else if (p->Is<TypeOperator, AndTypeInfixOperator>())
-            {
-                return nsExpression::Expression::TRefName(L"and");
-            }
-            else if (p->Is<TypeOperator, AccessTypeInfixOperator>())
-            {
-                return nsExpression::Expression::TRefName(L"::");
-            }
-
-            throw std::logic_error("unknown operator");
-        }
-        throw std::logic_error("");
-    }
-
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TInvoke& s)
-    {   
-        const auto w = FromSemantics(s.GetInvokable());
-        const auto n = s.GetArguments();
+    {
+        using namespace nsExpression;
+        using BinaryType = RuntimeBinaryOperatorInvokation::Type;
+        using UnaryType = RuntimeUnaryOperatorInvokation::Type;
+
+        auto w = FromSemantics(s.GetInvokable());
+
+        auto args = s.GetArguments() | std::views::transform([](const auto& arg){return FromSemantics(arg);}) | std::ranges::to<std::vector>();
+
+
+        if (const auto* ref = w.As<nsExpression::Expression::TRefName>())
+        {
+            if (*ref == L"::")
+            {
+                if (args.size() != 2)
+                    throw std::logic_error("Expected two operands");
+
+                return nsExpression::Expression::TInvokation(NamespaceAccessInvokation
+                    (
+                        xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[0])),
+                        xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[1]))
+                    ));
+            }
+            else if (*ref == L".")
+            {
+                if (args.size() != 2)
+                    throw std::logic_error("Expected two operands");
+
+                return nsExpression::Expression::TInvokation(MemberLookupInvokation
+                    (
+                        xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[0])),
+                        xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[1]))
+                    ));
+            }
+            else if (*ref == L"as")
+            {
+                if (args.size() != 2)
+                    throw std::logic_error("Expected two operands");
+
+                return nsExpression::Expression::TInvokation(UnconditionalConversionInvokation
+                    (
+                        xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[0])),
+                        xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[1]))
+                    ));
+            }
+            else if (*ref == L"+")
+            {
+                if (args.size() != 2)
+                    throw std::logic_error("Expected two operands");
+
+                return nsExpression::Expression::TInvokation(RuntimeBinaryOperatorInvokation
+                (
+                    BinaryType::Addition,
+                    xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[0])),
+                    xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[1]))
+                ));
+            }
+            else if (*ref == L"-")
+            {
+                if (args.size() == 1)
+                {
+                    return nsExpression::Expression::TInvokation(RuntimeUnaryOperatorInvokation
+                    (
+                        UnaryType::Negation,
+                        xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[0]))
+                    ));
+                }
+
+                if (args.size() != 2)
+                    throw std::logic_error("Expected one or two operands");
+
+                return nsExpression::Expression::TInvokation(RuntimeBinaryOperatorInvokation
+                (
+                    BinaryType::Subtraction,
+                    xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[0])),
+                    xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[1]))
+                ));
+            }
+            else if (*ref == L"*")
+            {
+                if (args.size() != 2)
+                    throw std::logic_error("Expected two operands");
+
+                return nsExpression::Expression::TInvokation(RuntimeBinaryOperatorInvokation
+                (
+                    BinaryType::Multiplication,
+                    xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[0])),
+                    xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[1]))
+                ));
+            }
+            else if (*ref == L"/")
+            {
+                throw std::logic_error("Division not supporeted");
+            }
+            else if (*ref == L"=")
+            {
+                throw std::logic_error("Assignment invocation not implemented");
+            }
+            else if (*ref == L"with")
+            {
+                throw std::logic_error("With invocation not implemented");
+            }
+            else if (*ref == L"const")
+            {
+                throw std::logic_error("Const invocation not implemented");
+            }
+            else if (*ref == L"maybe")
+            {
+                throw std::logic_error("Maybe invocation not implemented");
+            }
+            else if (*ref == L"or")
+            {
+                throw std::logic_error("Type disjunction not implemented");
+            }
+            else if (*ref == L"and")
+            {
+                throw std::logic_error("Type conjunction not implemented");
+            }
+        }
+
+        return nsExpression::Expression::TInvokation(NamedInvokation
+            {
+                .callable = xtd::indirect<nsExpression::Expression>::FromValue(std::move(w)),
+                .m_args = std::move(args)
+            });
     }
-    
+
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TLambda& s)
     {
         const auto& args = s.GetArgs();
