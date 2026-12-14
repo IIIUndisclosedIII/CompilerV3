@@ -1585,6 +1585,19 @@ class ExecutionContext
 {
 public:
     std::vector<CallFrame> m_stack;
+
+    std::optional<Expression*> Find(std::wstring_view name)
+    {
+        if (m_stack.empty())
+            return std::nullopt;
+
+        auto& variables = m_stack.back().m_variables;
+
+        if (auto it = variables.find(std::wstring(name)); it != variables.end())
+            return &it->second;
+
+        return std::nullopt;
+    }
     
 };
 
@@ -1608,24 +1621,26 @@ public:
 
     static Expression ReduceReference(const RefName& ref, ExecutionContext& context)
     {
+        if (const auto optVariable = context.Find(ref))
+            return **optVariable;
+
         if (ref == L"bit")
-        {
             return ValueExpression(bit_type{});
-        }
-        else if (ref == L"nand")
-        {
+        
+        if (ref == L"nand")
             return ValueExpression(IntrinsicFunction(IntrinsicFunction::Type::Nand));
-        }
 
         return ref;
     }
 
-    static Expression ReduceNamedInvocation(const NamedInvokation& call, ExecutionContext& context)
+    static Expression ReduceNamedInvocation(const NamedInvokation& call,ExecutionContext& context)
     {
-        const auto callable = ExpressionReducer::Reduce(call.GetCallable(), context);
+        const auto callable = Reduce(call.GetCallable(), context);
+
+        auto args = call.GetArguments() | std::views::transform([&](const auto& arg) {return Reduce(arg, context);}) | std::ranges::to<std::vector>();
 
         if (const auto* intrinsic = callable.As<ValueExpression, IntrinsicFunction>())
-            return ReduceIntrinsic(*intrinsic,call.GetArguments(), context);
+            return ReduceIntrinsic(*intrinsic, args, context);
 
         throw std::logic_error("Unsupported callable");
     }
@@ -1646,18 +1661,15 @@ public:
         if (args.size() != 2)
             throw std::logic_error("NAND expects two arguments");
 
-        const auto left = Reduce(args[0], context);
-        const auto right = Reduce(args[1], context);
-
-        const auto* a = left.As<ValueExpression, bit_value>();
-        const auto* b = right.As<ValueExpression, bit_value>();
+        const auto* a = args[0].As<ValueExpression, bit_value>();
+        const auto* b = args[1].As<ValueExpression, bit_value>();
 
         if (!a || !b)
             throw std::logic_error("NAND expects bit values");
 
         return ValueExpression(bit_value{.m_value = !(a->m_value && b->m_value)});
     }
-  
+
     static Expression ReduceUnconditionalConversion(const UnconditionalConversionInvokation& call, ExecutionContext& context)
     {
         const auto source = Reduce(call.GetLeft(), context);
