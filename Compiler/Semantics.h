@@ -27,7 +27,7 @@ public:
     Expression* m_parent = nullptr;
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
@@ -42,7 +42,7 @@ class unit_type
     Expression* m_parent = nullptr;
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
@@ -56,7 +56,7 @@ class type_type
     Expression* m_parent = nullptr;
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
@@ -71,7 +71,7 @@ public:
 
     
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
@@ -87,9 +87,9 @@ class eref_type
 
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_return *m_type;
+        co_yield *self.m_type;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -101,9 +101,9 @@ public:
     xtd::indirect<Expression> m_type;
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield *m_type;
+        co_yield *self.m_type;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -123,9 +123,9 @@ public:
     std::vector<std::size_t> MatchNamedLayout(const tuple& layout) const;
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield std::ranges::elements_of(m_entries);
+        co_yield std::ranges::elements_of(self.m_entries);
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -138,9 +138,9 @@ public:
     std::vector<Expression> m_entries;
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield std::ranges::elements_of(m_entries);
+        co_yield std::ranges::elements_of(self.m_entries);
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -159,13 +159,13 @@ public:
 
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield std::ranges::elements_of(m_genericParameters);
-        co_yield std::ranges::elements_of(m_parameters);
-        co_yield *m_returnType;
-        co_yield std::ranges::elements_of(m_effects);
-        co_yield *m_body;
+        co_yield std::ranges::elements_of(self.m_genericParameters);
+        co_yield std::ranges::elements_of(self.m_parameters);
+        co_yield *self.m_returnType;
+        co_yield std::ranges::elements_of(self.m_effects);
+        co_yield *self.m_body;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -177,7 +177,7 @@ public:
     Expression* m_parent = nullptr;
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
@@ -192,7 +192,7 @@ public:
     bool m_value = false;
     
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
@@ -207,7 +207,7 @@ public:
     std::wstring m_value;
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
@@ -247,9 +247,9 @@ class ValueExpression final : public TValueExpressionBase
     bool IsConstExprReduced() const;
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        return Invoke([](const auto& p) {return p.GetChildren(); });
+        return self.Invoke([](auto& p) {return p.GetChildren(); });
     }
 
     Expression* GetParent() const
@@ -273,9 +273,9 @@ public:
     }
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield *m_returnExpression;
+        co_yield *self.m_returnExpression;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -296,10 +296,10 @@ public:
     }
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield *m_callable;
-        co_yield std::ranges::elements_of(m_args);
+        co_yield *self.m_callable;
+        co_yield std::ranges::elements_of(self.m_args);
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -320,10 +320,10 @@ public:
     }
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield *m_callable;
-        co_yield std::ranges::elements_of(m_args);
+        co_yield *self.m_callable;
+        co_yield std::ranges::elements_of(self.m_args);
     }
 
     Expression* GetParent() const { return m_parent; }
@@ -344,10 +344,10 @@ public:
     }
     
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield *m_left;
-        co_yield *m_right;
+        co_yield *self.m_left;
+        co_yield *self.m_right;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -368,10 +368,10 @@ public:
     }
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield *m_left;
-        co_yield *m_right;
+        co_yield *self.m_left;
+        co_yield *self.m_right;
     }
 
     Expression* GetParent() const { return m_parent; }
@@ -394,9 +394,9 @@ public:
     {}
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield *m_operand;
+        co_yield *self.m_operand;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -422,10 +422,10 @@ public:
     }
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield *m_operand1;
-        co_yield *m_operand2;
+        co_yield *self.m_operand1;
+        co_yield *self.m_operand2;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -446,10 +446,10 @@ public:
     }
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield *m_left;
-        co_yield *m_right;
+        co_yield *self.m_left;
+        co_yield *self.m_right;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -466,7 +466,7 @@ public:
 
     Expression* GetParent() const
     {
-        return Invoke([](auto&& value) { return value.GetParent(); });
+        return Invoke([](auto& value) { return value.GetParent(); });
     }
 
     void SetParent(Expression* parent)
@@ -475,9 +475,9 @@ public:
     }
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        return Invoke([](auto&& p) {return p.GetChildren(); });
+        return self.Invoke([](auto& p) {return p.GetChildren(); });
     }
    
 };
@@ -489,7 +489,7 @@ public:
     Expression* m_parent = nullptr;
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
@@ -512,7 +512,7 @@ public:
     }
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
@@ -544,9 +544,9 @@ public:
     bool IsRuntimeVariable() const;
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield *m_typeExpression;
+        co_yield *self.m_typeExpression;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -564,9 +564,9 @@ public:
     }
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield std::ranges::elements_of(m_content);
+        co_yield std::ranges::elements_of(self.m_content);
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -592,11 +592,11 @@ public:
     }
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield *m_condition;
-        co_yield *m_trueCase;
-        co_yield *m_falseCase;
+        co_yield *self.m_condition;
+        co_yield *self.m_trueCase;
+        co_yield *self.m_falseCase;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -617,9 +617,9 @@ public:
     }
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_yield *m_expression;
+        co_yield *self.m_expression;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -649,15 +649,7 @@ public:
 
     Expression* GetParent() const
     {
-        return Invoke([](const auto& node) -> Expression*
-        {
-            using T = std::remove_cvref_t<decltype(node)>;
-            if constexpr (std::same_as<T, Invokation> || std::same_as<T, ValueExpression>)
-                return node.GetParent();
-    
-            else return node.m_parent;
-        });
-    
+        return Invoke([](const auto& node) { return node.GetParent();});    
     }
 
     void SetParent(Expression* parent)
@@ -666,22 +658,17 @@ public:
     }
 
     template<class TT>
-    ExprGenerator<TT> GetChildren(this TT&& self)
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-        return Invoke([](auto&& p) {return p.GetChildren(); });
+        return self.Invoke([](auto&& p) {return p.GetChildren(); });
     }
     
     void LinkParents(Expression* parent = nullptr)
     {
         SetParent(parent);
-        if (auto* p = As<SideEffect>())
+        for (auto& ch : GetChildren())
         {
-            p->m_variable.m_parent = this;
-        }
-
-        for (auto& child : GetChildren())
-        {
-            child.LinkParents(this);
+            ch.SetParent(this);
         }
     }
     
@@ -766,7 +753,7 @@ inline const Expression* tuple::GetEntryDeclaration(const Expression& entry)
         return &entry;
         
     const auto* call = entry.As<Invokation, NamedInvokation>();
-        
+        /*
     if (!call || call->m_args.size() != 2)
         return nullptr;
         
@@ -774,21 +761,22 @@ inline const Expression* tuple::GetEntryDeclaration(const Expression& entry)
 
     if (name && *name == "=" && call->m_args.front().As<Declaration>())
         return &call->m_args.front();
-                
+                */
     return nullptr;
 }
 
 inline std::optional<std::string> tuple::GetEntryName(std::size_t index) const
-{
+{/*
     if (const auto* d = GetEntryDeclaration(m_entries.at(index)))
         return d->As<Declaration>()->m_name;
-            
+            */
     return std::nullopt;
 }
     
 inline const Expression* tuple::FindNamedEntry(std::string_view name) const
 {
     const Expression* result = nullptr;
+    /*
     for (const auto& entry : m_entries)
     {
         if (const auto* d = GetEntryDeclaration(entry); d && d->As<Declaration>()->m_name == name)
@@ -799,7 +787,7 @@ inline const Expression* tuple::FindNamedEntry(std::string_view name) const
                 result = &entry;
         }
     }
-    
+    */
     return result;
 }
     
@@ -815,7 +803,7 @@ inline std::vector<std::size_t> tuple::MatchNamedLayout(const tuple& layout) con
             
     if (m_entries.size() != layout.m_entries.size())
         throw std::logic_error("Named layout element count mismatch");
-        
+        /*
     // Validate both sides, including names absent from the other layout.
         
         for (const auto* t : { this, &layout })
@@ -829,9 +817,9 @@ inline std::vector<std::size_t> tuple::MatchNamedLayout(const tuple& layout) con
                 (void)t->FindNamedEntry(d->m_name); // Detect duplicate names.
             }
         }
-        
+        */
         std::vector<std::size_t> result;
-        
+      /*
         for (const auto& entry : layout.m_entries)
         {
             const auto& d = *entry.As<Declaration>();
@@ -844,7 +832,7 @@ inline std::vector<std::size_t> tuple::MatchNamedLayout(const tuple& layout) con
                 throw std::logic_error("Named layout element type mismatch: " + d.m_name);
             result.push_back(static_cast<std::size_t>(actual - m_entries.data()));
         }
-    
+    */
         return result;
     }
     
@@ -852,13 +840,15 @@ inline bool tuple::IsTypeTuple() const
 {
     if (m_entries.empty())
         return false; // Empty tuple classification deferred.
-            
+    return true;
+    /*
     return std::ranges::all_of(m_entries, [](const Expression& e)
     {
             const auto* d = e.As<Declaration>();
             const auto* v = (d ? d->m_typeExpression.operator->() : &e)->As<ValueExpression>();
             return v && v->IsTypeValue();
     });
+    */
 }
 
 inline bool tuple::IsValueTuple() const
@@ -905,11 +895,11 @@ inline bool ValueExpression::IsConstEvalType() const
     if (Is<type_type>())
         return true;
 
+    /*
     if (const auto* t = As<tuple>(); t && t->IsTypeTuple())
         return std::ranges::any_of(t->m_entries, [](const Expression& e) {const auto* d = e.As<Declaration>();
-            
     return (d ? *d->m_typeExpression : e).As<ValueExpression>()->IsConstEvalType();});
-
+    */
     // Disjunction rules are not decided; do not infer them from layout.
     return false;
 }
@@ -924,7 +914,7 @@ inline bool ValueExpression::IsConstExprReduced() const
         return IsTypeValue();
 
     return true;
-
+/*
     auto reduced = [](const Expression& e) {const auto* d = e.As<Declaration>();const auto* v = (d ? *d->m_typeExpression : e).As<ValueExpression>();return v && v->IsConstExprReduced();};
 
     if (const auto* t = As<tuple>())
@@ -933,7 +923,7 @@ inline bool ValueExpression::IsConstExprReduced() const
             
     if (const auto* u = As<one_of>())
         return IsTypeValue() && std::ranges::all_of(u->m_entries, reduced);
-        
+*/        
     return false;
 }
 
@@ -943,7 +933,9 @@ inline Expression Declaration::GetDeclaredType() const
 }
 inline const Expression& Declaration::GetDefiningExpression() const
 {
-    const auto* call = m_parent ? m_parent->As<Invokation, NamedInvokation>() : (const NamedInvokation*)nullptr;
+    return *this;
+    /*
+    const auto* call = m_parent ? m_parent->As<Invokation, NamedInvokation>() : (const NamedInvokation*) nullptr;
 
     if (!call || call->m_args.size() != 2 || call->m_args[0].As<Declaration>() != this)
         throw std::logic_error("Expected defining assignment");
@@ -954,6 +946,7 @@ inline const Expression& Declaration::GetDefiningExpression() const
         throw std::logic_error("Expected defining assignment operator");
             
     return call->m_args[1];
+    */
 }
 inline bool Declaration::IsParameter() const
 {
@@ -983,7 +976,7 @@ inline bool Declaration::IsConstexpr() const
     if (IsLabelVariable())
         return false; // Preserve symbolic label distinction.        
 
-    return m_isConstexpr || IsGenericParameter() || IsTypeVariable();
+    return /*m_isConstexpr ||*/ IsGenericParameter() || IsTypeVariable();
 }
 inline bool Declaration::IsRuntimeVariable() const
 {
@@ -1017,10 +1010,10 @@ inline std::optional<Expression::DeclarationRef> Expression::FindConstexprVariab
                 for (const auto& d : entry.GetIntroducedDeclarations())
                     {
                         const auto* decl = d.As<Declaration>();
-                        
+                        /*
                         if (decl->m_name != name || !decl->IsConstexpr())
                             continue;
-
+                        */
                         return std::cref(d);                        
                     }                    
                     return std::nullopt;
@@ -1045,11 +1038,13 @@ inline std::optional<Expression::DeclarationRef> Expression::FindConstexprVariab
             }
             else if (const auto* b = scope.As<BlockExpression>())
             {
+                /*
                 for (const auto& e : b->m_content)
                 {
                     if (const auto c = consider(e))
                         return c;
                 }
+                */
             }
             else if (const auto* t = scope.As<ValueExpression, tuple>())
             {
@@ -1077,10 +1072,10 @@ inline Expression::DeclarationRef Expression::FindRuntimeVariable(std::string_vi
             for (const auto& p : l->m_parameters)
             {
                 if (&p == child) break;
-
+                /*
                 if (const auto* d = p.As<Declaration>(); d && d->m_name == name && d->IsRuntimeVariable())
                     return std::cref(p);
-
+                */
             }
             
             continue;
@@ -1098,8 +1093,10 @@ inline Expression::DeclarationRef Expression::FindRuntimeVariable(std::string_vi
 
                 for (const auto& d : entry.GetIntroducedDeclarations())
                 {
+                    /*
                     if (const auto* decl = d.As<Declaration>(); decl->m_name == name && decl->IsRuntimeVariable())
                         return std::cref(d);
+                    */
                 }
             }
         }
@@ -1114,9 +1111,11 @@ inline Expression::ExecutionPaths Expression::EnumeratePaths(ExecutionPaths path
     // Source paths only. Neither compile-time reduction nor implicit lifecycle operations are executed here.    
     if (const auto* b = As<BrachingExpression>())
     {
-        paths = b->GetCondition().EnumeratePaths(std::move(paths));
         
         ExecutionPaths result;
+        /*
+        paths = b->GetCondition().EnumeratePaths(std::move(paths));
+        
         ExecutionPaths live;
         
         for (auto& path : paths)
@@ -1140,7 +1139,7 @@ inline Expression::ExecutionPaths Expression::EnumeratePaths(ExecutionPaths path
             }
             
         }
-        
+        */
         paths = std::move(result);       
     }    
     else if (Is<BlockExpression>() or Is<Invokation, xtd::TypeCollection<NamedInvokation,ReturnInvokation>>())
@@ -1159,7 +1158,9 @@ inline Expression::ExecutionPaths Expression::EnumeratePaths(ExecutionPaths path
     }
     else if (const auto* m = As<Invokation, MemberLookupInvokation>())
     {
+        /*
         paths = m->left->EnumeratePaths(std::move(paths));
+        */
     }
     
     // Eval, template application, namespace access, type syntax and lambda    
@@ -1225,13 +1226,13 @@ inline bool Expression::IsEquivalentTo(const Expression& other) const
             const auto& l = t->m_entries[i];
             const auto* ld = l.As<Declaration>();
             const auto* rd = r[i].As<Declaration>();
-            
+            /*
             if (bool(ld) != bool(rd) or (ld && ld->m_name != rd->m_name))
                 return false;
             
             if (!(ld ? *ld->m_typeExpression : l).IsEquivalentTo(rd ? *rd->m_typeExpression : r[i]))
                 return false;
-            
+            */
         }
 
         
@@ -1491,10 +1492,11 @@ class Converions
         }
 
         return nsExpression::Expression::TInvokation(NamedInvokation
-            {
-                .callable = xtd::indirect<nsExpression::Expression>::FromValue(std::move(w)),
-                .m_args = std::move(args)
-            });
+        (
+            xtd::indirect<nsExpression::Expression>::FromValue(std::move(w)),
+            std::move(args)
+        ));
+
     }
 
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TLambda& s)
@@ -1522,12 +1524,13 @@ class ExpressionReducer
 public:
     static nsExpression::Expression Reduce(const nsExpression::Expression& expression)
     {
+        /*
         if (const auto* ref = expression.As<nsExpression::RefName>())
             return ReduceReference(*ref);
 
         if (const auto* call = expression.As<nsExpression::Invokation, nsExpression::NamedInvokation>())
             return ReduceInvocation(*call);
-
+        */
         return expression;
     }
 
@@ -1541,7 +1544,7 @@ private:
         const auto source = Reduce(args[0]);
         const auto target = Reduce(args[1]);
 
-        if (const auto* number = source.As<UntypedNumeric>())
+        if (const auto* number = source.As<ValueExpression,UntypedNumeric>())
         {
             if (target.Is<ValueExpression, bit_type>())
             {
@@ -1556,7 +1559,7 @@ private:
     static Expression NumericToBit(const UntypedNumeric& number)
     {
         bool value = false;
-
+        /*
         if (number.m_digits.empty())
             throw std::logic_error("Empty numeric literal");
 
@@ -1569,7 +1572,7 @@ private:
 
             value = digit == L'1';
         }
-
+        */
         return ValueExpression(bit_value{.m_value = value});
     }
 };
