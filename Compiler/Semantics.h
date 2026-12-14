@@ -15,42 +15,74 @@
 namespace nsExpression
 {
 
-
-
-
 class Expression;
 class Declaration;
 class empty_type
 {
 public:
     Expression* m_parent = nullptr;
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_return;
+    }
+
 };
 class unit_type
 {
     public:
     Expression* m_parent = nullptr;
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_return;
+    }
+
 };
 class type_type
 {
     public:
     Expression* m_parent = nullptr;
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_return;
+    }
+
 };
 class label_type
 {
 public:
     Expression* m_parent = nullptr;
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_return;
+    }
+
 };
 class eref_type
 {
     public:
     Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_type;
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield *m_type;
+    }
+
 };
 class borrowed_type
 {
 public:
     Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_type;
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield *m_type;
+    }
 };
 class tuple
 {
@@ -65,13 +97,24 @@ public:
     bool IsValueTuple() const;
     // Both layouts must already be reduced, fully named tuple types.
     std::vector<std::size_t> MatchNamedLayout(const tuple& layout) const;
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield std::ranges::elements_of(m_entries);
+    }
 };
 class one_of
 {
 public:
     Expression* m_parent = nullptr;
     std::vector<Expression> m_entries;
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield std::ranges::elements_of(m_entries);
+    }
 };
+
 class lambda_value
 {
 public:
@@ -81,24 +124,48 @@ public:
     std::vector<Expression> m_effects;
     xtd::indirect<Expression> m_body;
     std::vector<Expression> m_genericParameters;
+
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield std::ranges::elements_of(m_genericParameters);
+        co_yield std::ranges::elements_of(m_parameters);
+        co_yield *m_returnType;
+        co_yield std::ranges::elements_of(m_effects);
+        co_yield *m_body;
+    }
 };
 class bit_type final
 {
 public:
     Expression* m_parent = nullptr;
-};
 
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_return;
+    }
+};
 class bit_value final
 {
 public:
     nsExpression::Expression* m_parent = nullptr;
     bool m_value = false;
+    
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_return;
+    }
 };
 class UntypedNumeric
 {
 public:
     nsExpression::Expression* m_parent = nullptr;
     std::wstring m_value;
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_return;
+    }
 
 };
 
@@ -136,7 +203,12 @@ class ValueExpression final : public TValueExpressionBase
     {
         return Invoke([](const auto& value) { return value.m_parent; });
     }
-    
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        return Invoke([](const auto& p) {return p.GetChildren(); });
+    }
+
     void SetParent(Expression* parent)
     {
         Invoke([&](auto& value) { value.m_parent = parent; });
@@ -152,29 +224,53 @@ public:
         : m_returnExpression(std::move(r))
     {
     }
-
+    
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield *m_returnExpression;
+    }
 };
 class TemplateInvokation final
 {
       Expression* m_parent = nullptr;
-      xtd::indirect<Expression> callable;
+      xtd::indirect<Expression> m_callable;
       std::vector<Expression> m_args;
 
 public:
-    TemplateInvokation(xtd::indirect<Expression> callable,std::vector<Expression> m_args)
+    TemplateInvokation(xtd::indirect<Expression> callable,std::vector<Expression> args)
         : m_callable(std::move(callable))
         , m_args(std::move(args))
     {
 
     }
 
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield *m_callable;
+        co_yield std::ranges::elements_of(m_args);
+    }
 };
 class NamedInvokation final
 {
-public:
     Expression* m_parent = nullptr;
-    xtd::indirect<Expression> callable;
+    xtd::indirect<Expression> m_callable;
     std::vector<Expression> m_args;
+
+public:
+    NamedInvokation(xtd::indirect<Expression> callable, std::vector<Expression> args)
+        : m_callable(std::move(callable))
+        , m_args(std::move(args))
+    {
+
+    }
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield *m_callable;
+        co_yield std::ranges::elements_of(m_args);
+    }
+
+
 };
 class NamespaceAccessInvokation final
 {
@@ -188,7 +284,12 @@ public:
         , m_right(std::move(right))
     {
     }
-
+    
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield *m_left;
+        co_yield *m_right;
+    }
 };
 class MemberLookupInvokation final
 {
@@ -202,6 +303,12 @@ public:
         , m_right(std::move(right))
     {
 
+    }
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield *m_left;
+        co_yield *m_right;
     }
 
 
@@ -219,7 +326,10 @@ public:
         : m_operator(m)
         , m_operand(std::move(e))
     {}
-
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield *m_operand;
+    }
 };
 class RuntimeBinaryOperatorInvokation final
 {
@@ -238,6 +348,13 @@ public:
         , m_operand2(std::move(e2))
     {
     }
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield *m_operand1;
+        co_yield *m_operand2;
+    }
+
 };
 class UnconditionalConversionInvokation final
 {
@@ -253,7 +370,13 @@ public:
 
     }
 
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield *m_left;
+        co_yield *m_right;
+    }
 };
+
 
 using TInvokationBase = xtd::OneOf<RuntimeUnaryOperatorInvokation,RuntimeBinaryOperatorInvokation,ReturnInvokation,TemplateInvokation,NamedInvokation,NamespaceAccessInvokation,MemberLookupInvokation,UnconditionalConversionInvokation>;
 
@@ -269,6 +392,11 @@ public:
     void SetParent(Expression* parent)
     {
         Invoke([&](auto& value) { value.m_parent = parent; });
+    }
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        return Invoke([](const auto& p) {return p.GetChildren(); });
     }
    
 };
@@ -291,6 +419,11 @@ public:
         , m_resultType(std::move(resultType))
     {
 
+    }
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_return;
     }
 };
 
@@ -315,6 +448,12 @@ public:
     bool IsLabelVariable() const;
     bool IsConstexpr() const;
     bool IsRuntimeVariable() const;
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield *m_typeExpression;
+    }
+
 };
 
 class BlockExpression final
@@ -325,8 +464,14 @@ public:
     BlockExpression(std::vector<Expression> m)
         : m_content(std::move(m))
     {
-
     }
+
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield std::ranges::elements_of(m_content);
+    }
+
+
 };
 
 class BrachingExpression final
@@ -345,31 +490,12 @@ public:
         , m_falseCase(std::move(falseCase))
     {
     }
-    const Expression& GetCondition() const
+    std::generator<const Expression&> GetChildren() const
     {
-        return *m_condition;
+        co_yield *m_condition;
+        co_yield *m_trueCase;
+        co_yield *m_falseCase;
     }
-    const Expression& GetTrueCase() const
-    {
-        return *m_trueCase;
-    }
-    const Expression& GetFalseCase() const
-    {
-        return *m_falseCase;
-    }
-    Expression& GetCondition()
-    {
-        return *m_condition;
-    }
-    Expression& GetTrueCase()
-    {
-        return *m_trueCase;
-    }
-    Expression& GetFalseCase()
-    {
-        return *m_falseCase;
-    }
-
 
 
 
@@ -384,6 +510,11 @@ public:
         : m_expression(std::move(expr))
     {
 
+    }
+    
+    std::generator<const Expression&> GetChildren() const
+    {
+        co_yield *m_expression;
     }
 
 };
@@ -439,173 +570,7 @@ public:
 
     std::generator<const Expression&> GetChildren() const
     {
-        if (auto* p = this->As<Declaration>())
-        {
-           co_yield *p->m_typeExpression;
-        }
-        else if (auto* p = this->As<Invokation, NamedInvokation>())
-        {
-            co_yield *p->callable;           
-            co_yield std::ranges::elements_of(p->m_args);
-        }
-        else if (auto* p = this->As<Invokation, TemplateInvokation>())
-        {
-            co_yield *p->callable;
-            co_yield std::ranges::elements_of(p->m_args);
-        }
-        else if (auto* p = this->As<Invokation, ReturnInvokation>())
-        {
-            co_yield *p->m_returnExpression;
-        }
-        else if (auto* p = this->As<Invokation, NamespaceAccessInvokation>())
-        {
-            co_yield *p->left;
-            co_yield *p->right;
-        }
-        else if (auto* p = this->As<Invokation, MemberLookupInvokation>())
-        {
-            co_yield *p->left; co_yield *p->right;
-        }
-        else if (auto* p = this->As<SideEffect>())
-        {
-            co_yield *p->m_resultType;            
-        }
-        else if (auto* p = this->As<BlockExpression>())
-        {
-            co_yield std::ranges::elements_of(p->m_content);
-        }
-        else if (auto* p = this->As<BrachingExpression>())
-        {
-            co_yield p->GetCondition();
-            co_yield p->GetTrueCase();
-            co_yield p->GetFalseCase();
-        }
-        else if (auto* p = this->As<Eval>())
-        {
-            co_yield *p->m_expression;
-        }
-        else if (auto* p = this->As<ValueExpression, eref_type>())
-        {
-            co_yield *p->m_type;
-        }
-        else if (auto* p = this->As<ValueExpression, borrowed_type>())
-        {
-            co_yield *p->m_type;
-        }
-        else if (auto* p = this->As<ValueExpression, tuple>())
-        {
-            for (auto& entry : p->m_entries)
-            {
-                co_yield entry;
-            }
-        }
-        else if (auto* p = this->As<ValueExpression, one_of>())
-        {
-            for (auto& entry : p->m_entries)
-            {
-                co_yield entry;
-            }
-        }
-        else if (auto* p = this->As<ValueExpression, lambda_value>())
-        {
-            for (auto& parameter : p->m_genericParameters)
-            {
-                co_yield parameter;
-            }
-
-            for (auto& parameter : p->m_parameters)
-            {
-                co_yield parameter;
-            }
-
-            co_yield *p->m_returnType;
-
-            for (auto& effect : p->m_effects)
-            {
-                co_yield effect;
-            }
-
-            co_yield *p->m_body;
-        }
-    }
-    
-    std::generator<Expression&> GetChildren()
-    {
-        if (auto* p = this->As<Declaration>())
-        {
-           co_yield *p->m_typeExpression;
-        }
-        else if (auto* p = this->As<Invokation, NamedInvokation>())
-        {
-            co_yield *p->callable;           
-            co_yield std::ranges::elements_of(p->m_args);
-        }
-        else if (auto* p = this->As<Invokation, TemplateInvokation>())
-        {
-            co_yield *p->callable;
-            co_yield std::ranges::elements_of(p->m_args);
-        }
-        else if (auto* p = this->As<Invokation, ReturnInvokation>())
-        {
-            co_yield *p->m_returnExpression;
-        }
-        else if (auto* p = this->As<Invokation, NamespaceAccessInvokation>())
-        {
-            co_yield *p->left;
-            co_yield *p->right;
-        }
-        else if (auto* p = this->As<Invokation, MemberLookupInvokation>())
-        {
-            co_yield *p->left; co_yield *p->right;
-        }
-        else if (auto* p = this->As<SideEffect>())
-        {
-            co_yield *p->m_resultType;            
-        }
-        else if (auto* p = this->As<BlockExpression>())
-        {
-            co_yield std::ranges::elements_of(p->m_content);
-        }
-        else if (auto* p = this->As<BrachingExpression>())
-        {
-            co_yield p->GetCondition();
-            co_yield p->GetTrueCase();
-            co_yield p->GetFalseCase();
-        }
-        else if (auto* p = this->As<Eval>())
-        {
-            co_yield *p->m_expression;
-        }
-        else if (auto* p = this->As<ValueExpression, eref_type>())
-        {
-            co_yield *p->m_type;
-        }
-        else if (auto* p = this->As<ValueExpression, borrowed_type>())
-        {
-            co_yield *p->m_type;
-        }
-        else if (auto* p = this->As<ValueExpression, tuple>())
-        {
-            for (auto& entry : p->m_entries)
-            {
-                co_yield entry;
-            }
-        }
-        else if (auto* p = this->As<ValueExpression, one_of>())
-        {
-            for (auto& entry : p->m_entries)
-            {
-                co_yield entry;
-            }
-        }
-        else if (auto* p = this->As<ValueExpression, lambda_value>())
-        {
-            co_yield std::ranges::elements_of(p->m_genericParameters);
-            co_yield std::ranges::elements_of(p->m_parameters);
-            co_yield *p->m_returnType;
-            co_yield std::ranges::elements_of(p->m_effects);
-            co_yield *p->m_body;
-        }
+        return Invoke([](const auto& p) {return p.GetChildren(); });
     }
     
     void LinkParents(Expression* parent = nullptr)
