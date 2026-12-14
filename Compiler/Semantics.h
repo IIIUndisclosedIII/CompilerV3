@@ -317,6 +317,11 @@ public:
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
+    template<class TT>
+    auto& GetReturnExpression(this TT& self)
+    {
+        return *self.m_returnExpression;
+    }
 
 };
 class TemplateInvokation final
@@ -511,9 +516,51 @@ public:
     void SetParent(Expression* parent) { m_parent = parent; }
 
 };
+class AssignmentInvokation final
+{
+    Expression* m_parent = nullptr;
 
+    xtd::indirect<Expression> m_left;
+    xtd::indirect<Expression> m_right;
 
-using TInvokationBase = xtd::OneOf<RuntimeUnaryOperatorInvokation,RuntimeBinaryOperatorInvokation,ReturnInvokation,TemplateInvokation,NamedInvokation,NamespaceAccessInvokation,MemberLookupInvokation,UnconditionalConversionInvokation>;
+public:
+    AssignmentInvokation(xtd::indirect<Expression> left,xtd::indirect<Expression> right)
+        : m_left(std::move(left)),
+          m_right(std::move(right))
+    {
+    }
+
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT& self)
+    {
+        co_yield *self.m_left;
+        co_yield *self.m_right;
+    }
+
+    template<class TT>
+    auto& GetLeft(this TT& self)
+    {
+        return *self.m_left;
+    }
+
+    template<class TT>
+    auto& GetRight(this TT& self)
+    {
+        return *self.m_right;
+    }
+
+    Expression* GetParent() const
+    {
+        return m_parent;
+    }
+
+    void SetParent(Expression* parent)
+    {
+        m_parent = parent;
+    }
+};
+
+using TInvokationBase = xtd::OneOf<RuntimeUnaryOperatorInvokation,RuntimeBinaryOperatorInvokation,ReturnInvokation,TemplateInvokation,NamedInvokation,NamespaceAccessInvokation,MemberLookupInvokation,UnconditionalConversionInvokation,AssignmentInvokation>;
 
 class Invokation : public TInvokationBase
 {
@@ -599,6 +646,8 @@ public:
     bool IsConstexpr() const;
     bool IsRuntimeVariable() const;
 
+    const std::wstring& GetName() const {return m_name;}
+
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
@@ -626,7 +675,10 @@ public:
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
-
+    template<class TT> auto& GetContent(this TT& self)
+    {
+        return self.m_content;
+    }
 
 };
 
@@ -1523,7 +1575,15 @@ class Converions
             }
             else if (*ref == L"=")
             {
-                throw std::logic_error("Assignment invocation not implemented");
+                if (args.size() != 2)
+                    throw std::logic_error("Expected two operands");
+
+                return Expression::TInvokation
+                (
+                    AssignmentInvokation(xtd::indirect<Expression>::FromValue(std::move(args[0])),
+                                         xtd::indirect<Expression>::FromValue(std::move(args[1])))
+                );
+
             }
             else if (*ref == L"with")
             {
@@ -1557,8 +1617,14 @@ class Converions
 
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TLambda& s)
     {
-        const auto& args = s.GetArgs();
-        const auto& body = s.GetBody();
+        using Ptr = xtd::indirect<nsExpression::Expression>;
+
+        auto args = s.GetArgs() | std::views::transform([](const auto& arg) {return FromSemantics(arg);}) | std::ranges::to<std::vector>();
+        auto body = s.GetBody() | std::views::transform([](const auto& expr) {return FromSemantics(expr);}) | std::ranges::to<std::vector>();
+
+        return nsExpression::ValueExpression(nsExpression::lambda_value{.m_parameters = std::move(args),
+                                                                        .m_returnType = Ptr::FromValue(nsExpression::RefName(L"auto")),
+                                                                        .m_body = Ptr::FromValue(nsExpression::BlockExpression(std::move(body)))});
     }
 
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TNumeric& s)
@@ -1568,6 +1634,12 @@ class Converions
 
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TDeclar& s)
     {
+        const auto* name = s.m_name.As<Identifier>();
+
+        if (!name)
+            throw std::logic_error("Expected declaration name");
+
+        return nsExpression::Declaration(xtd::indirect<nsExpression::Expression>::FromValue(FromSemantics(*s.m_type)),std::wstring(name->begin(), name->end()));
     }
 
 };
@@ -1576,9 +1648,25 @@ class Converions
 
 class CallFrame
 {
-public:
     std::unordered_map<std::wstring, Expression> m_variables;
 
+public:
+    bool Emplace(std::wstring name, Expression value)
+    {
+        return m_variables.emplace(std::move(name), std::move(value)).second;
+    }
+    std::optional<Expression*> Get(std::wstring_view name)
+    {
+        auto& variables = m_variables;
+
+        if (auto it = variables.find(std::wstring(name)); it != variables.end())
+            return &it->second;
+
+        return std::nullopt;
+    }
+
+
+    
 };
 
 class ExecutionContext
@@ -1591,14 +1679,11 @@ public:
         if (m_stack.empty())
             return std::nullopt;
 
-        auto& variables = m_stack.back().m_variables;
-
-        if (auto it = variables.find(std::wstring(name)); it != variables.end())
-            return &it->second;
-
-        return std::nullopt;
+        return m_stack.back().Get(name);
     }
     
+
+
 };
 
 class ExpressionReducer
@@ -1633,6 +1718,62 @@ public:
         return ref;
     }
 
+    static Expression ReduceLambdaInvocation(const lambda_value& lambda,const std::vector<Expression>& args,ExecutionContext& context)
+    {
+        if (args.size() != lambda.m_parameters.size())
+            throw std::logic_error("Argument count mismatch");
+
+        if (!lambda.m_genericParameters.empty() || !lambda.m_effects.empty())
+            throw std::logic_error("Unsupported lambda");
+
+        CallFrame frame;
+
+        for (const auto i : std::views::iota(0u, args.size()))
+        {
+            const auto* parameter = lambda.m_parameters[i].As<Declaration>();
+
+            if (not parameter)
+                throw std::logic_error("Expected parameter declaration");
+
+            if (not args[i].Is<ValueExpression, bit_value>())
+                throw std::logic_error("Expected bit argument");
+
+            if (not frame.Emplace(parameter->GetName(), args[i]))
+                throw std::logic_error("Duplicate parameter");
+        }
+
+        context.m_stack.push_back(std::move(frame));
+
+        try
+        {
+
+            for (const auto& p : lambda.m_parameters)
+            {
+                const auto* parameter = p.As<Declaration>();
+
+                const auto type = Reduce(parameter->GetDeclaredType(), context);
+
+                if (!type.Is<ValueExpression, bit_type>())
+                    throw std::logic_error("Unsupported parameter type");
+            }
+
+            auto result = ReduceLambdaBody(*lambda.m_body, context);
+
+            const auto returnType = Reduce(*lambda.m_returnType, context);
+
+            if (!returnType.Is<ValueExpression, bit_type>() || !result.Is<ValueExpression, bit_value>())
+                throw std::logic_error("Return type mismatch");
+
+            context.m_stack.pop_back();
+
+            return result;
+        }
+        catch (...)
+        {
+            context.m_stack.pop_back();
+            throw;
+        }
+    }
     static Expression ReduceNamedInvocation(const NamedInvokation& call,ExecutionContext& context)
     {
         const auto callable = Reduce(call.GetCallable(), context);
@@ -1641,6 +1782,9 @@ public:
 
         if (const auto* intrinsic = callable.As<ValueExpression, IntrinsicFunction>())
             return ReduceIntrinsic(*intrinsic, args, context);
+
+        if (const auto* lambda = callable.As<ValueExpression, lambda_value>())
+            return ReduceLambdaInvocation(*lambda, args, context);
 
         throw std::logic_error("Unsupported callable");
     }
@@ -1656,6 +1800,24 @@ public:
         throw std::logic_error("Unknown intrinsic");
     }
 
+    static Expression ReduceLambdaBody(const Expression& body, ExecutionContext& context)
+    {
+        const auto* block = body.As<BlockExpression>();
+
+        if (!block)
+            throw std::logic_error("Expected function body");
+
+        const auto& content = block->GetContent();
+
+        if (content.size() != 1)
+            throw std::logic_error("Unsupported function body");
+
+        if (const auto* ret = content.front().As<Invokation, ReturnInvokation>())
+            return Reduce(ret->GetReturnExpression(), context);
+
+        throw std::logic_error("Expected return invocation");
+    }
+
     static Expression ReduceNand(const std::vector<Expression>& args, ExecutionContext& context)
     {
         if (args.size() != 2)
@@ -1669,6 +1831,8 @@ public:
 
         return ValueExpression(bit_value{.m_value = !(a->m_value && b->m_value)});
     }
+
+   
 
     static Expression ReduceUnconditionalConversion(const UnconditionalConversionInvokation& call, ExecutionContext& context)
     {
