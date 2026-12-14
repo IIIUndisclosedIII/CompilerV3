@@ -15,17 +15,25 @@
 namespace nsExpression
 {
 
+
 class Expression;
+
+template<typename Self> using ExprGenerator = std::generator<std::conditional_t<std::is_const_v<Self>,const Expression&,Expression&>>;
+
 class Declaration;
 class empty_type
 {
 public:
     Expression* m_parent = nullptr;
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_return;
     }
+
+    Expression* GetParent() const {return m_parent;}
+    void SetParent(Expression* parent){m_parent = parent;}
 
 };
 class unit_type
@@ -33,32 +41,42 @@ class unit_type
     public:
     Expression* m_parent = nullptr;
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_return;
     }
-
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
 };
+
 class type_type
 {
     public:
     Expression* m_parent = nullptr;
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_return;
     }
-
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
 };
+
 class label_type
 {
 public:
     Expression* m_parent = nullptr;
 
-    std::generator<const Expression&> GetChildren() const
+    
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_return;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
 
 };
 class eref_type
@@ -67,11 +85,14 @@ class eref_type
     Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_type;
 
-    std::generator<const Expression&> GetChildren() const
-    {
-        co_yield *m_type;
-    }
 
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
+    {
+        co_return *m_type;
+    }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
 };
 class borrowed_type
 {
@@ -79,10 +100,13 @@ public:
     Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_type;
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield *m_type;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
 };
 class tuple
 {
@@ -98,10 +122,14 @@ public:
     // Both layouts must already be reduced, fully named tuple types.
     std::vector<std::size_t> MatchNamedLayout(const tuple& layout) const;
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield std::ranges::elements_of(m_entries);
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 };
 class one_of
 {
@@ -109,10 +137,14 @@ public:
     Expression* m_parent = nullptr;
     std::vector<Expression> m_entries;
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield std::ranges::elements_of(m_entries);
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 };
 
 class lambda_value
@@ -126,7 +158,8 @@ public:
     std::vector<Expression> m_genericParameters;
 
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield std::ranges::elements_of(m_genericParameters);
         co_yield std::ranges::elements_of(m_parameters);
@@ -134,16 +167,23 @@ public:
         co_yield std::ranges::elements_of(m_effects);
         co_yield *m_body;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 };
 class bit_type final
 {
 public:
     Expression* m_parent = nullptr;
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_return;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 };
 class bit_value final
 {
@@ -151,10 +191,14 @@ public:
     nsExpression::Expression* m_parent = nullptr;
     bool m_value = false;
     
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_return;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 };
 class UntypedNumeric
 {
@@ -162,11 +206,13 @@ public:
     nsExpression::Expression* m_parent = nullptr;
     std::wstring m_value;
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_return;
     }
-
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
 };
 
 using TValueExpressionBase = xtd::OneOf<UntypedNumeric,
@@ -199,16 +245,17 @@ class ValueExpression final : public TValueExpressionBase
     bool IsTypeValue() const;
     bool IsConstEvalType() const;
     bool IsConstExprReduced() const;
-    Expression* GetParent() const
-    {
-        return Invoke([](const auto& value) { return value.m_parent; });
-    }
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         return Invoke([](const auto& p) {return p.GetChildren(); });
     }
 
+    Expression* GetParent() const
+    {
+        return Invoke([](const auto& value) { return value.m_parent; });
+    }
     void SetParent(Expression* parent)
     {
         Invoke([&](auto& value) { value.m_parent = parent; });
@@ -224,11 +271,15 @@ public:
         : m_returnExpression(std::move(r))
     {
     }
-    
-    std::generator<const Expression&> GetChildren() const
+
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield *m_returnExpression;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 };
 class TemplateInvokation final
 {
@@ -244,11 +295,15 @@ public:
 
     }
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield *m_callable;
         co_yield std::ranges::elements_of(m_args);
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 };
 class NamedInvokation final
 {
@@ -264,12 +319,15 @@ public:
 
     }
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield *m_callable;
         co_yield std::ranges::elements_of(m_args);
     }
 
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
 
 };
 class NamespaceAccessInvokation final
@@ -285,11 +343,15 @@ public:
     {
     }
     
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield *m_left;
         co_yield *m_right;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 };
 class MemberLookupInvokation final
 {
@@ -305,12 +367,15 @@ public:
 
     }
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield *m_left;
         co_yield *m_right;
     }
 
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
 
 };
 class RuntimeUnaryOperatorInvokation final
@@ -318,6 +383,7 @@ class RuntimeUnaryOperatorInvokation final
 public:
     enum class Type { Negation };
 private:
+    Expression* m_parent = nullptr;
     Type m_operator;
     xtd::indirect<Expression> m_operand;
 
@@ -326,16 +392,22 @@ public:
         : m_operator(m)
         , m_operand(std::move(e))
     {}
-    std::generator<const Expression&> GetChildren() const
+
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield *m_operand;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 };
 class RuntimeBinaryOperatorInvokation final
 {
 public:
     enum class Type{Addition,Subtraction,Multiplication};
 private:
+    Expression* m_parent = nullptr;
     Type m_type;
     xtd::indirect<Expression> m_operand1;
     xtd::indirect<Expression> m_operand2;
@@ -349,11 +421,15 @@ public:
     {
     }
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield *m_operand1;
         co_yield *m_operand2;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 
 };
 class UnconditionalConversionInvokation final
@@ -367,14 +443,17 @@ public:
         : m_left(std::move(left))
         , m_right(std::move(right))
     {
-
     }
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield *m_left;
         co_yield *m_right;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 };
 
 
@@ -384,19 +463,21 @@ class Invokation : public TInvokationBase
 {
 public:
     using TInvokationBase::OneOf;
+
     Expression* GetParent() const
     {
-        return Invoke([](const auto& value) { return value.m_parent; });
+        return Invoke([](auto&& value) { return value.GetParent(); });
     }
 
     void SetParent(Expression* parent)
     {
-        Invoke([&](auto& value) { value.m_parent = parent; });
+        Invoke([&](auto& value) { value.SetParent(parent); });
     }
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
-        return Invoke([](const auto& p) {return p.GetChildren(); });
+        return Invoke([](auto&& p) {return p.GetChildren(); });
     }
    
 };
@@ -406,6 +487,15 @@ class RefName final : public std::wstring
 public:
     using std::wstring::wstring;
     Expression* m_parent = nullptr;
+
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
+    {
+        co_return;
+    }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 };
 
 class SideEffect final
@@ -421,10 +511,14 @@ public:
 
     }
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_return;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 };
 
 class Declaration final
@@ -449,10 +543,13 @@ public:
     bool IsConstexpr() const;
     bool IsRuntimeVariable() const;
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield *m_typeExpression;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
 
 };
 
@@ -466,10 +563,13 @@ public:
     {
     }
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield std::ranges::elements_of(m_content);
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
 
 
 };
@@ -490,12 +590,16 @@ public:
         , m_falseCase(std::move(falseCase))
     {
     }
-    std::generator<const Expression&> GetChildren() const
+
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield *m_condition;
         co_yield *m_trueCase;
         co_yield *m_falseCase;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
 
 
 
@@ -511,11 +615,15 @@ public:
     {
 
     }
-    
-    std::generator<const Expression&> GetChildren() const
+
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
         co_yield *m_expression;
     }
+    Expression* GetParent() const { return m_parent; }
+    void SetParent(Expression* parent) { m_parent = parent; }
+
 
 };
 
@@ -554,23 +662,13 @@ public:
 
     void SetParent(Expression* parent)
     {
-         Invoke([&](auto& node)
-         {
-            using T = std::remove_cvref_t<decltype(node)>;
-            if constexpr (std::same_as<T, Invokation> || std::same_as<T, ValueExpression>)
-            {
-                node.SetParent(parent);
-            }
-            else
-            {
-                node.m_parent = parent;
-            }
-          });
+         Invoke([&](auto& node){node.SetParent(parent);});
     }
 
-    std::generator<const Expression&> GetChildren() const
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT&& self)
     {
-        return Invoke([](const auto& p) {return p.GetChildren(); });
+        return Invoke([](auto&& p) {return p.GetChildren(); });
     }
     
     void LinkParents(Expression* parent = nullptr)
@@ -1180,7 +1278,6 @@ inline bool Expression::IsEquivalentTo(const Expression& other) const
 
 }
 
-}
 
 
 
@@ -1415,9 +1512,6 @@ class Converions
     {
     }
 
-
-
-
 };
 
 
@@ -1426,7 +1520,6 @@ class Converions
 class ExpressionReducer
 {
 public:
-
     static nsExpression::Expression Reduce(const nsExpression::Expression& expression)
     {
         if (const auto* ref = expression.As<nsExpression::RefName>())
@@ -1488,3 +1581,5 @@ private:
 
 
 
+
+}
