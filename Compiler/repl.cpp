@@ -11,6 +11,7 @@
 #include <string>
 #include "ContextFreeSemantics.h"
 #include "Errors.h"
+#include "Semantics.h"
 
 namespace fs = std::filesystem;
 
@@ -50,6 +51,7 @@ int main()
     
     watchFile(PATH, [&]
         {
+
             Out::GetStandardOut().Clear();
 
             std::ifstream file(PATH, std::ios::binary);

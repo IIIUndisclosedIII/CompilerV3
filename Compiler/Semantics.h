@@ -214,8 +214,45 @@ public:
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
 };
+class IntrinsicFunction final
+{
+public:
+    enum class Type { Nand };
 
-using TValueExpressionBase = xtd::OneOf<UntypedNumeric,
+private:
+    Expression* m_parent = nullptr;
+    Type m_type;
+
+public:
+    explicit IntrinsicFunction(Type type)
+        : m_type(type)
+    {
+    }
+
+    Type GetType() const
+    {
+        return m_type;
+    }
+
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT& self)
+    {
+        co_return;
+    }
+
+    Expression* GetParent() const
+    {
+        return m_parent;
+    }
+
+    void SetParent(Expression* parent)
+    {
+        m_parent = parent;
+    }
+};
+
+using TValueExpressionBase = xtd::OneOf<IntrinsicFunction,
+                                        UntypedNumeric,
                                         bit_type, 
                                         bit_value,
                                         empty_type,
@@ -254,11 +291,12 @@ class ValueExpression final : public TValueExpressionBase
 
     Expression* GetParent() const
     {
-        return Invoke([](const auto& value) { return value.m_parent; });
+        return Invoke([](const auto& value) { return value.GetParent(); });
     }
+
     void SetParent(Expression* parent)
     {
-        Invoke([&](auto& value) { value.m_parent = parent; });
+        Invoke([&](auto& value) { value.SetParent(parent); });
     }
 };
 class ReturnInvokation final
@@ -325,7 +363,17 @@ public:
         co_yield *self.m_callable;
         co_yield std::ranges::elements_of(self.m_args);
     }
+    template<class TT>
+    auto& GetCallable(this TT& self)
+    {
+        return *self.m_callable;
+    }
 
+    template<class TT>
+    auto& GetArguments(this TT& self)
+    {
+        return self.m_args;
+    }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
 
@@ -445,11 +493,19 @@ public:
     {
     }
 
-    template<class TT>
-    ExprGenerator<TT> GetChildren(this TT& self)
+    template<class TT> ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_yield *self.m_left;
         co_yield *self.m_right;
+    }
+    template<class TT> auto& GetLeft(this TT& self)
+    {
+        return *self.m_left;
+    }
+
+    template<class TT> auto& GetRight(this TT& self)
+    {
+        return *self.m_right;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -508,13 +564,13 @@ public:
         : m_variable(std::move(variable))
         , m_resultType(std::move(resultType))
     {
-
+        
     }
 
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_return;
+        co_yield *self.m_resultType;
     }
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
@@ -668,7 +724,7 @@ public:
         SetParent(parent);
         for (auto& ch : GetChildren())
         {
-            ch.SetParent(this);
+            ch.LinkParents(this);
         }
     }
     
@@ -1522,48 +1578,95 @@ class Converions
 class ExpressionReducer
 {
 public:
-    static nsExpression::Expression Reduce(const nsExpression::Expression& expression)
+
+    static Expression Reduce(const Expression& expression)
     {
-        /*
-        if (const auto* ref = expression.As<nsExpression::RefName>())
+        if (const auto* ref = expression.As<RefName>())
             return ReduceReference(*ref);
 
-        if (const auto* call = expression.As<nsExpression::Invokation, nsExpression::NamedInvokation>())
-            return ReduceInvocation(*call);
-        */
+        if (const auto* call = expression.As<Invokation, UnconditionalConversionInvokation>())
+            return ReduceUnconditionalConversion(*call);
+
+        if (const auto* call = expression.As<Invokation, NamedInvokation>())
+            return ReduceNamedInvocation(*call);
+
         return expression;
     }
 
-private:
-
-    static Expression ReduceUnconditionalConversion(const std::vector<Expression>& args)
+    static Expression ReduceReference(const RefName& ref)
     {
-        if (args.size() != 2)
-            throw std::logic_error("Invalid conversion argument count");
 
-        const auto source = Reduce(args[0]);
-        const auto target = Reduce(args[1]);
-
-        if (const auto* number = source.As<ValueExpression,UntypedNumeric>())
+        if (ref == L"bit")
         {
-            if (target.Is<ValueExpression, bit_type>())
-            {
-                return NumericToBit(*number);
-            }
+            return ValueExpression(bit_type{});
+        }
+        else if (ref == L"nand")
+        {
+            return ValueExpression(IntrinsicFunction(IntrinsicFunction::Type::Nand));
         }
 
-        throw std::logic_error(
-            "Unsupported conversion");
+        return ref;
     }
 
+    static Expression ReduceNamedInvocation(const NamedInvokation& call)
+    {
+        const auto callable = ExpressionReducer::Reduce(call.GetCallable());
+
+        if (const auto* intrinsic = callable.As<ValueExpression, IntrinsicFunction>())
+            return ReduceIntrinsic(*intrinsic,call.GetArguments());
+
+        throw std::logic_error("Unsupported callable");
+    }
+
+    static Expression ReduceIntrinsic(const IntrinsicFunction& function,const std::vector<Expression>& args)
+    {
+        switch (function.GetType())
+        {
+        case IntrinsicFunction::Type::Nand:
+            return ReduceNand(args);
+        }
+
+        throw std::logic_error("Unknown intrinsic");
+    }
+
+    static Expression ReduceNand(const std::vector<Expression>& args)
+    {
+        if (args.size() != 2)
+            throw std::logic_error("NAND expects two arguments");
+
+        const auto left = Reduce(args[0]);
+        const auto right = Reduce(args[1]);
+
+        const auto* a = left.As<ValueExpression, bit_value>();
+        const auto* b = right.As<ValueExpression, bit_value>();
+
+        if (!a || !b)
+            throw std::logic_error("NAND expects bit values");
+
+        return ValueExpression(bit_value{.m_value = !(a->m_value && b->m_value)});
+    }
+  
+    static Expression ReduceUnconditionalConversion(const UnconditionalConversionInvokation& call)
+    {
+        const auto source = Reduce(call.GetLeft());
+        const auto target = Reduce(call.GetRight());
+
+        if (const auto* number = source.As<ValueExpression, UntypedNumeric>())
+        {
+            if (target.Is<ValueExpression, bit_type>())
+                return NumericToBit(*number);
+        }
+
+        throw std::logic_error("Unsupported conversion");
+    }
     static Expression NumericToBit(const UntypedNumeric& number)
     {
         bool value = false;
-        /*
-        if (number.m_digits.empty())
+
+        if (number.m_value.empty())
             throw std::logic_error("Empty numeric literal");
 
-        for (const auto digit : number.m_digits)
+        for (const auto digit : number.m_value)
         {
             if (value or (digit != L'0' and digit != L'1'))
             {
@@ -1572,7 +1675,7 @@ private:
 
             value = digit == L'1';
         }
-        */
+
         return ValueExpression(bit_value{.m_value = value});
     }
 };
@@ -1582,7 +1685,31 @@ private:
 
 
 
+inline void TestReduction()
+{
+    auto expression = Expression(
+        Invokation(
+            NamedInvokation(
+                xtd::indirect<Expression>::FromValue(
+                    Expression(RefName(L"nand"))
+                ),
+                {
+                    ValueExpression(bit_value{ .m_value = true }),
+                    ValueExpression(bit_value{ .m_value = true })
+                }
+            )
+        )
+    );
 
+    expression.LinkParents();
 
+    auto reduced = ExpressionReducer::Reduce(expression);
+
+    const auto* result =
+        reduced.As<ValueExpression, bit_value>();
+
+    if (!result || result->m_value)
+        throw std::logic_error("NAND reduction failed");
+}
 
 }
