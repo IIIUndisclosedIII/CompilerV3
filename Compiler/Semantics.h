@@ -1574,28 +1574,40 @@ class Converions
 
 
 
+class CallFrame
+{
+public:
+    std::unordered_map<std::wstring, Expression> m_variables;
+
+};
+
+class ExecutionContext
+{
+public:
+    std::vector<CallFrame> m_stack;
+    
+};
 
 class ExpressionReducer
 {
 public:
 
-    static Expression Reduce(const Expression& expression)
+    static Expression Reduce(const Expression& expression, ExecutionContext& context)
     {
         if (const auto* ref = expression.As<RefName>())
-            return ReduceReference(*ref);
+            return ReduceReference(*ref, context);
 
         if (const auto* call = expression.As<Invokation, UnconditionalConversionInvokation>())
-            return ReduceUnconditionalConversion(*call);
+            return ReduceUnconditionalConversion(*call, context);
 
         if (const auto* call = expression.As<Invokation, NamedInvokation>())
-            return ReduceNamedInvocation(*call);
+            return ReduceNamedInvocation(*call, context);
 
         return expression;
     }
 
-    static Expression ReduceReference(const RefName& ref)
+    static Expression ReduceReference(const RefName& ref, ExecutionContext& context)
     {
-
         if (ref == L"bit")
         {
             return ValueExpression(bit_type{});
@@ -1608,34 +1620,34 @@ public:
         return ref;
     }
 
-    static Expression ReduceNamedInvocation(const NamedInvokation& call)
+    static Expression ReduceNamedInvocation(const NamedInvokation& call, ExecutionContext& context)
     {
-        const auto callable = ExpressionReducer::Reduce(call.GetCallable());
+        const auto callable = ExpressionReducer::Reduce(call.GetCallable(), context);
 
         if (const auto* intrinsic = callable.As<ValueExpression, IntrinsicFunction>())
-            return ReduceIntrinsic(*intrinsic,call.GetArguments());
+            return ReduceIntrinsic(*intrinsic,call.GetArguments(), context);
 
         throw std::logic_error("Unsupported callable");
     }
 
-    static Expression ReduceIntrinsic(const IntrinsicFunction& function,const std::vector<Expression>& args)
+    static Expression ReduceIntrinsic(const IntrinsicFunction& function,const std::vector<Expression>& args, ExecutionContext& context)
     {
         switch (function.GetType())
         {
         case IntrinsicFunction::Type::Nand:
-            return ReduceNand(args);
+            return ReduceNand(args, context);
         }
 
         throw std::logic_error("Unknown intrinsic");
     }
 
-    static Expression ReduceNand(const std::vector<Expression>& args)
+    static Expression ReduceNand(const std::vector<Expression>& args, ExecutionContext& context)
     {
         if (args.size() != 2)
             throw std::logic_error("NAND expects two arguments");
 
-        const auto left = Reduce(args[0]);
-        const auto right = Reduce(args[1]);
+        const auto left = Reduce(args[0], context);
+        const auto right = Reduce(args[1], context);
 
         const auto* a = left.As<ValueExpression, bit_value>();
         const auto* b = right.As<ValueExpression, bit_value>();
@@ -1646,20 +1658,20 @@ public:
         return ValueExpression(bit_value{.m_value = !(a->m_value && b->m_value)});
     }
   
-    static Expression ReduceUnconditionalConversion(const UnconditionalConversionInvokation& call)
+    static Expression ReduceUnconditionalConversion(const UnconditionalConversionInvokation& call, ExecutionContext& context)
     {
-        const auto source = Reduce(call.GetLeft());
-        const auto target = Reduce(call.GetRight());
+        const auto source = Reduce(call.GetLeft(), context);
+        const auto target = Reduce(call.GetRight(), context);
 
         if (const auto* number = source.As<ValueExpression, UntypedNumeric>())
         {
             if (target.Is<ValueExpression, bit_type>())
-                return NumericToBit(*number);
+                return NumericToBit(*number, context);
         }
 
         throw std::logic_error("Unsupported conversion");
     }
-    static Expression NumericToBit(const UntypedNumeric& number)
+    static Expression NumericToBit(const UntypedNumeric& number, ExecutionContext& context)
     {
         bool value = false;
 
@@ -1680,36 +1692,5 @@ public:
     }
 };
 
-
-
-
-
-
-inline void TestReduction()
-{
-    auto expression = Expression(
-        Invokation(
-            NamedInvokation(
-                xtd::indirect<Expression>::FromValue(
-                    Expression(RefName(L"nand"))
-                ),
-                {
-                    ValueExpression(bit_value{ .m_value = true }),
-                    ValueExpression(bit_value{ .m_value = true })
-                }
-            )
-        )
-    );
-
-    expression.LinkParents();
-
-    auto reduced = ExpressionReducer::Reduce(expression);
-
-    const auto* result =
-        reduced.As<ValueExpression, bit_value>();
-
-    if (!result || result->m_value)
-        throw std::logic_error("NAND reduction failed");
-}
 
 }

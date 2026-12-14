@@ -47,6 +47,7 @@ ISemantics FromHierarchy(const Literal& seq)
 
 	return ISemantics(ref(seq));
 }
+
 ISemantics FromHierarchy(const ExpressionHole& hole)
 {
 	return ISemantics(ref(L"emptynode"));
@@ -97,7 +98,6 @@ ISemantics Semantics::BuildSemantics(std::wstring_view text)
 	const auto hierarch = Precedences::BuildHierarchy(text);
 	return FromHierarchy(hierarch);
 }
-
 
 std::wstring ISemantics::ToString() const
 {
