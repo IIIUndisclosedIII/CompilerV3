@@ -1241,6 +1241,72 @@ class Converions
         );
     }
 
+    static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TRef& s)
+    {
+        if (auto p = s.As<Identifier>())
+        {
+            return nsExpression::Expression::TRefName(*p);
+        }
+        else if (auto p = s.As<HOperator>())
+        {
+            if (p->Is<ValueOperator, InfixPlusOperator>())
+            {
+                return nsExpression::Expression::TRefName(L"+");
+            }
+            else if (p->Is<ValueOperator, InfixMinusOperator>())
+            {
+                return nsExpression::Expression::TRefName(L"-");
+            }
+            else if (p->Is<ValueOperator, InfixMultOperator>())
+            {
+                return nsExpression::Expression::TRefName(L"*");
+            }
+            else if (p->Is<ValueOperator, InfixDivOperator>())
+            {
+                return nsExpression::Expression::TRefName(L"/");
+            }
+            else if (p->Is<ValueOperator, InfixAssignOperator>())
+            {
+                return nsExpression::Expression::TRefName(L"=");
+            }
+            else if (p->Is<ValueOperator, InfixDotOperator>())
+            {
+                return nsExpression::Expression::TRefName(L".");
+            }
+            else if (p->Is<ValueOperator, InfixAsOperator>())
+            {
+                return nsExpression::Expression::TRefName(L"as");
+            }
+            else if (p->Is<ValueOperator, InfixWithOperator>())
+            {
+                return nsExpression::Expression::TRefName(L"with");
+            }
+            else if (p->Is<TypeOperator, ConstPrefixOperator>())
+            {
+                return nsExpression::Expression::TRefName(L"const");
+            }
+            else if (p->Is<TypeOperator, MaybePrefixOperator>())
+            {
+                return nsExpression::Expression::TRefName(L"maybe");
+            }
+            else if (p->Is<TypeOperator, OrTypeInfixOperator>())
+            {
+                return nsExpression::Expression::TRefName(L"or");
+            }
+            else if (p->Is<TypeOperator, AndTypeInfixOperator>())
+            {
+                return nsExpression::Expression::TRefName(L"and");
+            }
+            else if (p->Is<TypeOperator, AccessTypeInfixOperator>())
+            {
+                return nsExpression::Expression::TRefName(L"::");
+            }
+
+            throw std::logic_error("unknown operator");
+        }
+        throw std::logic_error("");
+    }
+
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TInvoke& s)
     {
         using namespace nsExpression;
