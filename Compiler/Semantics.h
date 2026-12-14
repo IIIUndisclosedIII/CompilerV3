@@ -91,11 +91,29 @@ public:
 class bit_value final
 {
 public:
-    Expression* m_parent = nullptr;
+    nsExpression::Expression* m_parent = nullptr;
     bool m_value = false;
 };
+class UntypedNumeric
+{
+public:
+    nsExpression::Expression* m_parent = nullptr;
+    std::wstring m_value;
 
-using TValueExpressionBase = xtd::OneOf<bit_type, bit_value, empty_type, unit_type,tuple, type_type, label_type, one_of, lambda_value, eref_type, borrowed_type>;
+};
+
+using TValueExpressionBase = xtd::OneOf<UntypedNumeric,
+                                        bit_type, 
+                                        bit_value,
+                                        empty_type,
+                                        unit_type,
+                                        tuple,
+                                        type_type,
+                                        label_type,
+                                        one_of,
+                                        lambda_value, 
+                                        eref_type,
+                                        borrowed_type>;
 
 class ValueExpression final : public TValueExpressionBase
 {
@@ -124,22 +142,33 @@ class ValueExpression final : public TValueExpressionBase
         Invoke([&](auto& value) { value.m_parent = parent; });
     }
 };
-
 class ReturnInvokation final
 {
-public:
     Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_returnExpression;
-};
 
+public:
+    ReturnInvokation(xtd::indirect<Expression> r)
+        : m_returnExpression(std::move(r))
+    {
+    }
+
+};
 class TemplateInvokation final
 {
-public:
       Expression* m_parent = nullptr;
       xtd::indirect<Expression> callable;
       std::vector<Expression> m_args;
-};
 
+public:
+    TemplateInvokation(xtd::indirect<Expression> callable,std::vector<Expression> m_args)
+        : m_callable(std::move(callable))
+        , m_args(std::move(args))
+    {
+
+    }
+
+};
 class NamedInvokation final
 {
 public:
@@ -147,32 +176,86 @@ public:
     xtd::indirect<Expression> callable;
     std::vector<Expression> m_args;
 };
-
 class NamespaceAccessInvokation final
 {
-public:
     Expression* m_parent = nullptr;
-    xtd::indirect<Expression> left;
-    xtd::indirect<Expression> right;
-};
+    xtd::indirect<Expression> m_left;
+    xtd::indirect<Expression> m_right;
 
+public:
+    NamespaceAccessInvokation(xtd::indirect<Expression> left,xtd::indirect<Expression> right)
+        : m_left(std::move(left))
+        , m_right(std::move(right))
+    {
+    }
+
+};
 class MemberLookupInvokation final
 {
-public:
     Expression* m_parent = nullptr;
-    xtd::indirect<Expression> left;
-    xtd::indirect<Expression> right;
-};
+    xtd::indirect<Expression> m_left;
+    xtd::indirect<Expression> m_right;
 
-class UnconditionalConversionInvokation final
+public:
+    MemberLookupInvokation(xtd::indirect<Expression> left,xtd::indirect<Expression> right)
+        : m_left(std::move(left))
+        , m_right(std::move(right))
+    {
+
+    }
+
+
+};
+class RuntimeUnaryOperatorInvokation final
 {
 public:
+    enum class Type { Negation };
+private:
+    Type m_operator;
+    xtd::indirect<Expression> m_operand;
+
+public:
+    RuntimeUnaryOperatorInvokation(Type m, xtd::indirect<Expression> e)
+        : m_operator(m)
+        , m_operand(std::move(e))
+    {}
+
+};
+class RuntimeBinaryOperatorInvokation final
+{
+public:
+    enum class Type{Addition,Subtraction,Multiplication};
+private:
+    Type m_type;
+    xtd::indirect<Expression> m_operand1;
+    xtd::indirect<Expression> m_operand2;
+
+public:
+
+    RuntimeBinaryOperatorInvokation(Type m, xtd::indirect<Expression> e1, xtd::indirect<Expression> e2)
+        : m_type(m)
+        , m_operand1(std::move(e1))
+        , m_operand2(std::move(e2))
+    {
+    }
+};
+class UnconditionalConversionInvokation final
+{
     Expression* m_parent = nullptr;
-    xtd::indirect<Expression> left;
-    xtd::indirect<Expression> right;
+    xtd::indirect<Expression> m_left;
+    xtd::indirect<Expression> m_right;
+
+public:
+    UnconditionalConversionInvokation(xtd::indirect<Expression> left,xtd::indirect<Expression> right)
+        : m_left(std::move(left))
+        , m_right(std::move(right))
+    {
+
+    }
+
 };
 
-using TInvokationBase = xtd::OneOf<ReturnInvokation,TemplateInvokation,NamedInvokation,NamespaceAccessInvokation,MemberLookupInvokation,UnconditionalConversionInvokation>;
+using TInvokationBase = xtd::OneOf<RuntimeUnaryOperatorInvokation,RuntimeBinaryOperatorInvokation,ReturnInvokation,TemplateInvokation,NamedInvokation,NamespaceAccessInvokation,MemberLookupInvokation,UnconditionalConversionInvokation>;
 
 class Invokation : public TInvokationBase
 {
@@ -199,19 +282,31 @@ public:
 
 class SideEffect final
 {
-public:
     Expression* m_parent = nullptr;
     RefName m_variable;
     xtd::indirect<Expression> m_resultType;
+public:
+    SideEffect(RefName variable,xtd::indirect<Expression> resultType)
+        : m_variable(std::move(variable))
+        , m_resultType(std::move(resultType))
+    {
+
+    }
 };
 
 class Declaration final
 {
-    public:
     Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_typeExpression;
-    std::string m_name;
-    bool m_isConstexpr = false;
+    std::wstring m_name;
+
+
+public:
+    Declaration(xtd::indirect<Expression> typeExpression,std::wstring name)
+        : m_typeExpression(std::move(typeExpression))
+        , m_name(std::move(name))
+    {
+    }
     Expression GetDeclaredType() const;
     const Expression& GetDefiningExpression() const;
     bool IsParameter() const;
@@ -224,9 +319,14 @@ class Declaration final
 
 class BlockExpression final
 {
-    public:
-        Expression* m_parent = nullptr;
-        std::vector<Expression> m_content;
+    Expression* m_parent = nullptr;
+    std::vector<Expression> m_content;
+public:   
+    BlockExpression(std::vector<Expression> m)
+        : m_content(std::move(m))
+    {
+
+    }
 };
 
 class BrachingExpression final
@@ -237,15 +337,14 @@ private:
     xtd::indirect<Expression> m_trueCase;
     xtd::indirect<Expression> m_falseCase;
 
-    BrachingExpression(Expression condition, Expression truec)
-        : m_condition(xtd::indirect<Expression>::FromValue(std::move(condition)))
-        ,m_trueCase(xtd::indirect<Expression>::FromValue(std::move(truec)))
-        ,m_falseCase()
-    {
 
+public: 
+    BrachingExpression(xtd::indirect<Expression> condition,xtd::indirect<Expression> trueCase,xtd::indirect<Expression> falseCase)
+        : m_condition(std::move(condition))
+        , m_trueCase(std::move(trueCase))
+        , m_falseCase(std::move(falseCase))
+    {
     }
-public:
-    
     const Expression& GetCondition() const
     {
         return *m_condition;
@@ -272,19 +371,21 @@ public:
     }
 
 
-    static BrachingExpression FromParts(Expression cond, Expression truecase)
-    {
-        return BrachingExpression(std::move(cond), std::move(truecase));
-    }
 
 
 };
 
 class Eval final
 {
-public:
     Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_expression;
+public:
+    Eval(xtd::indirect<Expression> expr)
+        : m_expression(std::move(expr))
+    {
+
+    }
+
 };
 
 using TExpressionBaseType =
@@ -1132,7 +1233,12 @@ class Converions
 
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TControlFlow& s)
     {
-        return nsExpression::BrachingExpression::FromParts(Converions::FromSemantics(s.GetCondition()), Converions::FromSemantics(s.GetTrueCase()));
+        return nsExpression::BrachingExpression
+        (
+            xtd::indirect<nsExpression::Expression>::FromValue(Converions::FromSemantics(s.GetCondition())),
+            xtd::indirect<nsExpression::Expression>::FromValue(Converions::FromSemantics(s.GetTrueCase())),
+            xtd::indirect<nsExpression::Expression>::FromValue(Converions::FromSemantics(s.GetTrueCase()))
+        );
     }
 
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TRef& s)
@@ -1145,63 +1251,60 @@ class Converions
         {
             if (p->Is<ValueOperator, InfixPlusOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L"+");
             }
             else if (p->Is<ValueOperator, InfixMinusOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L"-");
             }
             else if (p->Is<ValueOperator, InfixMultOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L"*");
             }
             else if (p->Is<ValueOperator, InfixDivOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L"/");
             }
             else if (p->Is<ValueOperator, InfixAssignOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L"=");
             }
             else if (p->Is<ValueOperator, InfixDotOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L".");
             }
             else if (p->Is<ValueOperator, InfixAsOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L"as");
             }
             else if (p->Is<ValueOperator, InfixWithOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L"with");
             }
             else if (p->Is<TypeOperator, ConstPrefixOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L"const");
             }
             else if (p->Is<TypeOperator, MaybePrefixOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L"maybe");
             }
             else if (p->Is<TypeOperator, OrTypeInfixOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L"or");
             }
             else if (p->Is<TypeOperator, AndTypeInfixOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L"and");
             }
-            else if (p->Is<TypeOperator, AccessTypeInfixOperator >())
+            else if (p->Is<TypeOperator, AccessTypeInfixOperator>())
             {
-
+                return nsExpression::Expression::TRefName(L"::");
             }
 
             throw std::logic_error("unknown operator");
         }
-        else if (auto p = s.As<NumericLiteral>())
-        {
-            return nsExpression::ValueExpression(3);
-        }
+        throw std::logic_error("");
     }
 
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TInvoke& s)
@@ -1214,16 +1317,15 @@ class Converions
     {
         const auto& args = s.GetArgs();
         const auto& body = s.GetBody();
-
     }
 
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TNumeric& s)
-    {
-
+    {        
+        return nsExpression::ValueExpression(nsExpression::UntypedNumeric(nullptr,s.m_literal.m_digits));
     }
+
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TDeclar& s)
     {
-
     }
 
 
