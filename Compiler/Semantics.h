@@ -1879,6 +1879,31 @@ public:
         auto entries = value.m_entries | std::views::transform([&](const auto& entry){return Reduce(entry, context);}) | std::ranges::to<std::vector>();
         return ValueExpression(tuple{.m_entries = std::move(entries)});
     }
+
+    static std::optional<std::size_t> GetBitSize(const Expression& type)
+    {
+        if (type.Is<ValueExpression, bit_type>())
+            return 1;
+
+        if (const auto* t = type.As<ValueExpression, tuple>())
+        {
+            std::size_t size = 0;
+
+            for (const auto& entry : t->m_entries)
+            {
+                const auto entrySize = GetBitSize(entry);
+
+                if (!entrySize)
+                    return std::nullopt;
+
+                size += *entrySize;
+            }
+
+            return size;
+        }
+
+        return std::nullopt;
+    }
 };
 
 
