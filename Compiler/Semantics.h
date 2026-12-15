@@ -421,6 +421,18 @@ public:
     }
 
     template<class TT>
+    auto& GetLeft(this TT& self)
+    {
+        return *self.m_left;
+    }
+
+    template<class TT>
+    auto& GetRight(this TT& self)
+    {
+        return *self.m_right;
+    }
+
+    template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_yield *self.m_left;
@@ -560,7 +572,8 @@ public:
     }
 };
 
-using TInvokationBase = xtd::OneOf<RuntimeUnaryOperatorInvokation,RuntimeBinaryOperatorInvokation,ReturnInvokation,TemplateInvokation,NamedInvokation,NamespaceAccessInvokation,MemberLookupInvokation,UnconditionalConversionInvokation,AssignmentInvokation>;
+using TInvokationBase =
+xtd::OneOf<RuntimeUnaryOperatorInvokation,RuntimeBinaryOperatorInvokation,ReturnInvokation,TemplateInvokation,NamedInvokation,NamespaceAccessInvokation,MemberLookupInvokation,UnconditionalConversionInvokation,AssignmentInvokation>;
 
 class Invokation : public TInvokationBase
 {
@@ -666,6 +679,12 @@ public:
     BlockExpression(std::vector<Expression> m)
         : m_content(std::move(m))
     {
+    }
+
+    template<class TT>
+    auto& GetContent(this TT& self)
+    {
+        return m_content;
     }
 
     template<class TT>
@@ -799,7 +818,7 @@ public:
     }
 
     std::generator<const Expression&> GetIntroducedDeclarations() const;
-    std::optional<DeclarationRef> FindConstexprVariable(std::string_view name) const;
+    std::optional<DeclarationRef> FindConstexprVariable(std::wstring_view name) const;
     DeclarationRef FindRuntimeVariable(std::string_view name) const;
     
     // Separate from lexical lookup: a value cannot capture external runtime storage implicitly. Its own lambda parameters/locals are still legal.
@@ -1109,7 +1128,7 @@ inline std::generator<const Expression&> Expression::GetIntroducedDeclarations()
     if (As<Declaration>())
         co_yield *this;
 }
-inline std::optional<Expression::DeclarationRef> Expression::FindConstexprVariable(std::string_view name) const
+inline std::optional<Expression::DeclarationRef> Expression::FindConstexprVariable(std::wstring_view name) const
 {
     auto consider = [&](const Expression& entry) -> std::optional<DeclarationRef>
         {
@@ -1134,23 +1153,19 @@ inline std::optional<Expression::DeclarationRef> Expression::FindConstexprVariab
                     if (const auto c = consider(p))
                         return c;
                 }
-
                 for (const auto& p : l->m_parameters)
                 {
                     if (const auto c = consider(p))
                         return c;
                 }
-
             }
             else if (const auto* b = scope.As<BlockExpression>())
             {
-                /*
-                for (const auto& e : b->m_content)
+                for (const auto& e : b->GetContent())
                 {
                     if (const auto c = consider(e))
                         return c;
                 }
-                */
             }
             else if (const auto* t = scope.As<ValueExpression, tuple>())
             {
@@ -1685,6 +1700,14 @@ public:
         m_stack.push_back(std::move(f));
     }
 
+    bool Add(std::wstring name, Expression value)
+    {
+        if (m_stack.empty())
+            throw std::logic_error("No active call frame");
+
+        return m_stack.back().Emplace(std::move(name), std::move(value));
+    }
+
     void Ret()
     {
         m_stack.pop_back();
@@ -1702,35 +1725,113 @@ public:
         if (const auto* ref = expression.As<RefName>())
             return ReduceReference(*ref, context);
 
-        if (const auto* call = expression.As<Invokation, UnconditionalConversionInvokation>())
-            return ReduceUnconditionalConversion(*call, context);
+        if (const auto* ref = expression.As<SideEffect>())
+            return ReduceReference(*ref, context);
 
-        if (const auto* call = expression.As<Invokation, NamedInvokation>())
-            return ReduceNamedInvocation(*call, context);
+        if (const auto* ref = expression.As<BlockExpression>())
+        {
+        }
 
-        if (const auto* product = expression.As<ValueExpression, tuple>())
+        if (const auto* ref = expression.As<BrachingExpression>())
+        {
+        }
+
+        if (const auto* ref = expression.As<Eval>())
+        {
+        }
+      
+        if (const auto* ref = expression.As<ValueExpression>())
+        {
             return ReduceTuple(*product, context);
+        }
 
-        if (const auto* call = expression.As<Invokation, AssignmentInvokation>())
-            return ReduceAssignment(*call, context);
-
+        
         return expression;
     }
 
+    static Expression ReduceInvokation(const Invokation& invokation, ExecutionContext& context)
+    {
+        if (const auto a = invokation.As<RuntimeUnaryOperatorInvokation>())
+        {
+        }
+
+        if (const auto b = invokation.As<RuntimeBinaryOperatorInvokation>())
+        {
+        }
+        
+        if (const auto c = invokation.As<ReturnInvokation>())
+        {
+        }
+        
+        if (const auto d = invokation.As<TemplateInvokation>())
+        {
+        }
+        
+        if (const auto d = invokation.As<NamedInvokation>())
+        {
+            return ReduceNamedInvocation(*d, context);
+        }
+
+        if (const auto d = invokation.As<NamespaceAccessInvokation>())
+        {
+
+        }
+        
+        if (const auto d = invokation.As<MemberLookupInvokation>())
+        {
+            return ReduceMemberLookup(*d, context);
+        }
+
+        if (const auto d = invokation.As<UnconditionalConversionInvokation>())
+        {
+            return ReduceUnconditionalConversion(*d, context);
+        }
+
+        if (const auto d = invokation.As<AssignmentInvokation>())
+        {
+            return ReduceAssignment(*d, context);
+        }
+
+        throw std::logic_error("not impl");
+        
+    }
+
+    static Expression ReduceMemberLookup(const MemberLookupInvokation& call, ExecutionContext& context)
+    {
+        const auto left = Reduce(call.GetLeft(), context);
+        const auto* member = call.GetRight().As<RefName>();
+
+        if (const auto valueExpression = left.As<ValueExpression>())
+        {
+            //direct lookup;
+            if (const auto constexprvalue = left.FindConstexprVariable(*member))
+                return **constexprvalue;
+
+            throw std::logic_error("member not found");
+        }
+        else if (const auto ref = left.As<RefName>())
+        {
+            if (const auto runtimeValue = context.Find(*member))
+                return **runtimeValue;
+
+            if(const auto constexprvalue = left.FindConstexprVariable(*member))
+                return **constexprvalue;
+
+            throw std::logic_error("member not found");
+        }
+        else //temporary value
+        {
+            throw std::logic_error("not yet implemented");
+        }
+
+    }
+  
     static Expression ReduceReference(const RefName& ref, ExecutionContext& context)
     {
         if (const auto optVariable = context.Find(ref))
             return **optVariable;
 
-        if (ref == L"bit")
-            return ValueExpression(bit_type{});
-        
-        if (ref == L"nand")
-            return ValueExpression(IntrinsicFunction(IntrinsicFunction::Type::Nand));
-
-        if (ref == L"type")
-            return ValueExpression(type_type{});
-
+        Expression(ref).FindConstexprVariable(ref);
 
         return ref;
     }
@@ -1751,9 +1852,6 @@ public:
 
             if (not parameter)
                 throw std::logic_error("Expected parameter declaration");
-
-            if (not args[i].Is<ValueExpression, bit_value>())
-                throw std::logic_error("Expected bit argument");
 
             if (not frame.Emplace(parameter->GetName(), args[i]))
                 throw std::logic_error("Duplicate parameter");
@@ -1834,6 +1932,7 @@ public:
 
         return ValueExpression(unit_type{});
     }
+
     static Expression ReduceLambdaBody(const Expression& body, ExecutionContext& context)
     {
         const auto* block = body.As<BlockExpression>();
@@ -1851,6 +1950,7 @@ public:
 
         throw std::logic_error("Expected return invocation");
     }
+
     static Expression ReduceNand(const std::vector<Expression>& args, ExecutionContext& context)
     {
         if (args.size() != 2)
