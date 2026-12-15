@@ -1671,9 +1671,9 @@ public:
 
 class ExecutionContext
 {
-public:
     std::vector<CallFrame> m_stack;
 
+public:
     std::optional<Expression*> Find(std::wstring_view name)
     {
         if (m_stack.empty())
@@ -1681,7 +1681,16 @@ public:
 
         return m_stack.back().Get(name);
     }
-    
+
+    void Add(CallFrame f)
+    {
+        m_stack.push_back(std::move(f));
+    }
+
+    void Ret()
+    {
+        m_stack.pop_back();
+    }
 
 
 };
@@ -1700,6 +1709,9 @@ public:
 
         if (const auto* call = expression.As<Invokation, NamedInvokation>())
             return ReduceNamedInvocation(*call, context);
+
+        if (const auto* product = expression.As<ValueExpression, tuple>())
+            return ReduceTuple(*product, context);
 
         return expression;
     }
@@ -1742,7 +1754,7 @@ public:
                 throw std::logic_error("Duplicate parameter");
         }
 
-        context.m_stack.push_back(std::move(frame));
+        context.Add(std::move(frame));
 
         try
         {
@@ -1764,13 +1776,13 @@ public:
             if (!returnType.Is<ValueExpression, bit_type>() || !result.Is<ValueExpression, bit_value>())
                 throw std::logic_error("Return type mismatch");
 
-            context.m_stack.pop_back();
+            context.Ret();
 
             return result;
         }
         catch (...)
         {
-            context.m_stack.pop_back();
+            context.Ret();
             throw;
         }
     }
@@ -1817,7 +1829,6 @@ public:
 
         throw std::logic_error("Expected return invocation");
     }
-
     static Expression ReduceNand(const std::vector<Expression>& args, ExecutionContext& context)
     {
         if (args.size() != 2)
@@ -1831,9 +1842,6 @@ public:
 
         return ValueExpression(bit_value{.m_value = !(a->m_value && b->m_value)});
     }
-
-   
-
     static Expression ReduceUnconditionalConversion(const UnconditionalConversionInvokation& call, ExecutionContext& context)
     {
         const auto source = Reduce(call.GetLeft(), context);
@@ -1865,6 +1873,11 @@ public:
         }
 
         return ValueExpression(bit_value{.m_value = value});
+    }
+    static Expression ReduceTuple(const tuple& value,ExecutionContext& context)
+    {
+        auto entries = value.m_entries | std::views::transform([&](const auto& entry){return Reduce(entry, context);}) | std::ranges::to<std::vector>();
+        return ValueExpression(tuple{.m_entries = std::move(entries)});
     }
 };
 

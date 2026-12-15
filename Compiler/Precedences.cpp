@@ -139,8 +139,8 @@ IExpression Hierarchy::AssembleDeclaration(std::span<std::span<const IExpression
     if (all.size() == 1)
         return continuation(all[0]);
 
-    auto literal = continuation(all[0]);
-    auto sequence = Sequence<IExpression>::FromSingle(continuation(all[1]));
+    auto literal = continuation(all[1]);
+    auto sequence = Sequence<IExpression>::FromSingle(continuation(all[0]));
 
     return IExpression(Declaration<IExpression>(xtd::indirect<IExpression>::FromValue(std::move(sequence)),*literal.As<Literal>()));
 }
