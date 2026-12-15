@@ -947,16 +947,14 @@ inline std::vector<std::size_t> tuple::MatchNamedLayout(const tuple& layout) con
 inline bool tuple::IsTypeTuple() const
 {
     if (m_entries.empty())
-        return false; // Empty tuple classification deferred.
-    return true;
-    /*
-    return std::ranges::all_of(m_entries, [](const Expression& e)
-    {
-            const auto* d = e.As<Declaration>();
-            const auto* v = (d ? d->m_typeExpression.operator->() : &e)->As<ValueExpression>();
-            return v && v->IsTypeValue();
-    });
-    */
+        return false;
+
+    return std::ranges::all_of(m_entries,
+        [](const Expression& entry)
+        {
+            const auto* value =entry.As<ValueExpression>();
+            return value && value->IsTypeValue();
+        });
 }
 
 inline bool tuple::IsValueTuple() const
@@ -1713,6 +1711,9 @@ public:
         if (const auto* product = expression.As<ValueExpression, tuple>())
             return ReduceTuple(*product, context);
 
+        if (const auto* call = expression.As<Invokation, AssignmentInvokation>())
+            return ReduceAssignment(*call, context);
+
         return expression;
     }
 
@@ -1726,6 +1727,10 @@ public:
         
         if (ref == L"nand")
             return ValueExpression(IntrinsicFunction(IntrinsicFunction::Type::Nand));
+
+        if (ref == L"type")
+            return ValueExpression(type_type{});
+
 
         return ref;
     }
@@ -1759,21 +1764,20 @@ public:
         try
         {
 
-            for (const auto& p : lambda.m_parameters)
+            for (std::size_t i = 0; i < args.size(); ++i)
             {
-                const auto* parameter = p.As<Declaration>();
-
+                const auto* parameter = lambda.m_parameters[i].As<Declaration>();
                 const auto type = Reduce(parameter->GetDeclaredType(), context);
 
-                if (!type.Is<ValueExpression, bit_type>())
-                    throw std::logic_error("Unsupported parameter type");
+                if (not MatchesType(args[i], type))
+                    throw std::logic_error("Parameter type mismatch");
             }
 
             auto result = ReduceLambdaBody(*lambda.m_body, context);
 
             const auto returnType = Reduce(*lambda.m_returnType, context);
 
-            if (!returnType.Is<ValueExpression, bit_type>() || !result.Is<ValueExpression, bit_value>())
+            if (!MatchesType(result, returnType))
                 throw std::logic_error("Return type mismatch");
 
             context.Ret();
@@ -1786,6 +1790,7 @@ public:
             throw;
         }
     }
+    
     static Expression ReduceNamedInvocation(const NamedInvokation& call,ExecutionContext& context)
     {
         const auto callable = Reduce(call.GetCallable(), context);
@@ -1800,7 +1805,6 @@ public:
 
         throw std::logic_error("Unsupported callable");
     }
-
     static Expression ReduceIntrinsic(const IntrinsicFunction& function,const std::vector<Expression>& args, ExecutionContext& context)
     {
         switch (function.GetType())
@@ -1811,7 +1815,25 @@ public:
 
         throw std::logic_error("Unknown intrinsic");
     }
+    static Expression ReduceAssignment(const AssignmentInvokation& call, ExecutionContext& context)
+    {
+        const auto* declaration = call.GetLeft().As<Declaration>();
 
+        if (!declaration)
+            throw std::logic_error("Expected initializing assignment");
+
+        auto type = Reduce(declaration->GetDeclaredType(), context);
+
+        auto value = Reduce(call.GetRight(), context);
+
+        if (!MatchesType(value, type))
+            throw std::logic_error("Initialization type mismatch");
+
+        if (!context.Add(declaration->GetName(), std::move(value)))
+            throw std::logic_error("Duplicate declaration");
+
+        return ValueExpression(unit_type{});
+    }
     static Expression ReduceLambdaBody(const Expression& body, ExecutionContext& context)
     {
         const auto* block = body.As<BlockExpression>();
@@ -1879,7 +1901,6 @@ public:
         auto entries = value.m_entries | std::views::transform([&](const auto& entry){return Reduce(entry, context);}) | std::ranges::to<std::vector>();
         return ValueExpression(tuple{.m_entries = std::move(entries)});
     }
-
     static std::optional<std::size_t> GetBitSize(const Expression& type)
     {
         if (type.Is<ValueExpression, bit_type>())
@@ -1903,6 +1924,35 @@ public:
         }
 
         return std::nullopt;
+    }
+    static bool MatchesType(const Expression& value,const Expression& type)
+    {
+        if (type.Is<ValueExpression, bit_type>())
+            return value.Is<ValueExpression, bit_value>();
+
+        if (type.Is<ValueExpression, type_type>())
+        {
+            const auto* v = value.As<ValueExpression>();
+            return v && v->IsTypeValue();
+        }
+
+        if (const auto* t = type.As<ValueExpression, tuple>())
+        {
+            const auto* v = value.As<ValueExpression, tuple>();
+
+            if (!v || v->m_entries.size() != t->m_entries.size())
+                return false;
+
+            for (std::size_t i = 0; i < t->m_entries.size(); ++i)
+            {
+                if (!MatchesType(v->m_entries[i],t->m_entries[i]))
+                    return false;
+            }
+
+            return true;
+        }
+
+        return false;
     }
 };
 
