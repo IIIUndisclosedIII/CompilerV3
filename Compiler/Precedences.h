@@ -480,6 +480,11 @@ public:
     xtd::indirect<TExpression> m_typeExpression;
     Literal m_name;
 public:
+    Declaration(xtd::indirect<TExpression> type, Literal name)
+        : m_typeExpression(std::move(type))
+        , m_name(name)
+    {
+    }
 
     const TExpression& GetTypeExpression() const
     {

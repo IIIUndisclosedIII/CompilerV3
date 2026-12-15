@@ -142,8 +142,7 @@ IExpression Hierarchy::AssembleDeclaration(std::span<std::span<const IExpression
     auto literal = continuation(all[0]);
     auto sequence = Sequence<IExpression>::FromSingle(continuation(all[1]));
 
-    return Invocation<IExpression>(xtd::indirect<IExpression>::FromValue(literal), std::move(sequence));
-
+    return IExpression(Declaration<IExpression>(xtd::indirect<IExpression>::FromValue(std::move(sequence)),*literal.As<Literal>()));
 }
 
 IExpression Hierarchy::AssemblePrefix(std::span<std::span<const IExpression>> all, FnNodeReduction continuation)
