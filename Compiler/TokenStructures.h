@@ -394,10 +394,10 @@ public:
 	}
 
 };
-class Value : public xtd::OneOf<Name, Operator, Numeric>
+class Value : public xtd::OneOf<Name, Operator, Numeric, Substructural>
 {
 public:
-	using xtd::OneOf<Name, Operator, Numeric>::OneOf;
+	using xtd::OneOf<Name, Operator, Numeric, Substructural>::OneOf;
 
 	static std::optional<Value> Read(ConsumableSpan& span)
 	{
@@ -408,6 +408,9 @@ public:
 			return Value{ *optOperator };
 
 		if (const auto optNumeric = Take<Numeric>(span))
+			return Value{ *optNumeric };
+
+		if (const auto optNumeric = Take<Substructural>(span))
 			return Value{ *optNumeric };
 
 		return std::nullopt;

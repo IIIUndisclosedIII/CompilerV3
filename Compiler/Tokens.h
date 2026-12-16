@@ -313,7 +313,23 @@ public:
 	}
 };
 
-using TOperatorBaseType = xtd::OneOf<OperatorAs, OperatorDot,OperatorAccess,OperatorImpl,OperatorMaybe,OperatorEval,OperatorWith,OperatorAssign,OperatorTrash, OperatorPlus, OperatorMinus,OperatorMult,OperatorDiv, OperatorOr, OperatorAnd>;
+using TOperatorBaseType = xtd::OneOf<OperatorAs,
+							         OperatorDot,
+									 OperatorAccess,
+								     OperatorImpl,
+								     OperatorMaybe,
+		                             OperatorEval,
+									 OperatorWith,
+		                             OperatorAssign,
+									 OperatorTrash,
+									 OperatorPlus,
+								     OperatorMinus,
+									 OperatorMult,
+								     OperatorDiv,
+								     OperatorOr,
+									 OperatorAnd>;
+
+
 class Operator final : public TOperatorBaseType
 {
 public:
@@ -326,6 +342,54 @@ public:
 	xtd::SourceRange GetSourceRange() const
 	{
 		return Invoke([](const auto& p) {return p.GetSourceRange(); });
+	}
+};
+
+
+struct InstrinsicSubstructural
+{
+	xtd::SourceLocation m_location;
+
+	xtd::SourceRange GetSourceRange() const
+	{
+		return xtd::SourceRange::FromLocation(m_location).WithLength(8);
+	}
+
+	std::wstring ToString() const
+	{
+		return L"____instrinsic";
+	}
+};
+struct TypePerkSubstructural
+{
+	xtd::SourceLocation m_location;
+	
+	xtd::SourceRange GetSourceRange() const
+	{
+		return xtd::SourceRange::FromLocation(m_location).WithLength(8);
+	}
+	
+	std::wstring ToString() const
+	{
+		return L"typePerk";
+	}
+};
+
+using TSubstructuralBase = xtd::OneOf<InstrinsicSubstructural, TypePerkSubstructural>;
+
+class Substructural final : public TSubstructuralBase
+{
+public:
+	using TSubstructuralBase::OneOf;
+
+	xtd::SourceRange GetSourceRange() const
+	{
+		return Invoke([](const auto& p) {return p.GetSourceRange(); });
+	}
+
+	std::wstring ToString() const
+	{
+		return Invoke([](const auto& p) {return p.ToString(); });
 	}
 };
 
@@ -634,7 +698,7 @@ public:
 };
 
 using TTokenBase =
-xtd::OneOf<Numeric, If,Operator, OpenList, CloseList, OpenBlock, CloseBlock, OpenTuple, CloseTuple, Name, EndStatemnet, Separator, OpenDependent, CloseDependent, Eof, Trash, OpenRangeComment, CloseRangeComment, StartLineComment, NewLine>;
+xtd::OneOf<Substructural, Numeric, If,Operator, OpenList, CloseList, OpenBlock, CloseBlock, OpenTuple, CloseTuple, Name, EndStatemnet, Separator, OpenDependent, CloseDependent, Eof, Trash, OpenRangeComment, CloseRangeComment, StartLineComment, NewLine>;
 
 class Token final : public TTokenBase
 {
@@ -682,7 +746,6 @@ class Tokens final
 public:
 	Tokens() = delete;
 
-
 	static std::generator<Token> Tokenize(CCharacterSpan span);
 	
 	static std::vector<Token> TokenizeImmediate(std::wstring_view);
@@ -718,7 +781,7 @@ public:
 		{
 			o.AddHighlight(Highlight::Empty()
 				.WithColor(t.IsPuctuation() ? COL_Punctuation :
-					t.IsCompileTimeOperator() ? COL_CompileTimeOperator :
+					t.IsCompileTimeOperator() or t.Is<Substructural>() ? COL_CompileTimeOperator :
 					t.Is<Name>() ? COL_RuntimeName :
 					t.Is<Operator>() ? COL_RuntimeOperator :
 					t.Is<Numeric>() ? COL_Numeric :

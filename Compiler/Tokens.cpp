@@ -174,7 +174,6 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 			location = location.WithChars(digits.size());
 			continue;
 		}
-
 		if (const auto name = text.ReadWhileInRanges({'a','z'}, {'0', '9'}, {'A', 'Z'}, {'_', '_'}); not name.empty())
 		{
 			once = true;
@@ -213,6 +212,17 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 			{
 				co_yield Operator(OperatorAs{ location });
 				location = location.WithChars(2);
+			}
+			else if (IsEqual(name, L"____intrinsic"))
+			{
+				co_yield Substructural(InstrinsicSubstructural{ location });
+				location = location.WithChars(std::wstring_view(L"____intrinsic").size());
+			}
+			
+			else if (IsEqual(name, L"typePerk"))
+			{
+				co_yield Substructural(TypePerkSubstructural{ location });
+				location = location.WithChars(std::wstring_view(L"typePerk").size());
 			}
 			else
 			{
