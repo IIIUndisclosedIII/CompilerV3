@@ -17,13 +17,46 @@ namespace nsExpression
 
 class Expression;
 class Declaration;
+class Value;
+
+class Node
+{
+    Expression* m_parent;
+public:
+    template<class TT>
+    auto* GetParent(this TT& self)
+    {
+        return self.m_parent;
+    }
+
+    void SetParent(Expression* parent)
+    {
+        m_parent = parent;
+    }
+
+};
+template<class TT>
+class DifferentiateNode
+{
+public:
+    template<class T>
+    auto* GetParent(this T& self)
+    {
+        return self.Invoke([](auto& s) { return s.GetParent(); });
+    }
+
+    void SetParent(Expression* parent)
+    {
+        return ((TT*)(this))->Invoke([=](auto& s) { s.SetParent(parent); });
+    }
+
+};
 
 template<typename Self> using ExprGenerator = std::generator<std::conditional_t<std::is_const_v<Self>,const Expression&,Expression&>>;
 
-class empty_type    
+class empty_type : public Node
 {
 public:
-    Expression* m_parent = nullptr;
 
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
@@ -31,55 +64,40 @@ public:
         co_return;
     }
 
-    Expression* GetParent() const {return m_parent;}
-    void SetParent(Expression* parent){m_parent = parent;}
-
 };
-class unit_type
+class unit_type : public Node
 {
     public:
-    Expression* m_parent = nullptr;
-
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
 };
-class type_type
+class type_type : public Node
 {
     public:
-    Expression* m_parent = nullptr;
 
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
 };
-class label_type
+class label_type : public Node
 {
 public:
-    Expression* m_parent = nullptr;
-
     
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
 
 };
-class eref_type
+class eref_type : public Node
 {
     public:
-    Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_type;
 
 
@@ -88,13 +106,10 @@ class eref_type
     {
         co_yield *self.m_type;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
 };
-class borrowed_type
+class borrowed_type : public Node
 {
 public:
-    Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_type;
 
     template<class TT>
@@ -102,45 +117,35 @@ public:
     {
         co_yield *self.m_type;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
 };
-class bit_type final
+class bit_type final : public Node
 {
 public:
-    Expression* m_parent = nullptr;
 
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-
 };
-class type_product
+class type_product : public Node
 {
 public:
-    Expression* m_parent = nullptr;
     std::vector<Expression> m_entries;
-    static const Expression* GetEntryDeclaration(const Expression& entry);
-    std::optional<std::string> GetEntryName(std::size_t index) const;
-    const Expression* FindNamedEntry(std::string_view name) const;
-    // Both layouts must already be reduced, fully named tuple types.
-    std::vector<std::size_t> MatchNamedLayout(const value_product& layout) const;
-
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_yield std::ranges::elements_of(self.m_entries);
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-
 };
-class type_sum
+class type_sum : public Node
 {
+public:
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT& self)
+    {
+        co_return;
+    }
 
 };
 class Type : public xtd::OneOf<empty_type,
@@ -148,28 +153,72 @@ class Type : public xtd::OneOf<empty_type,
                                type_product,
                                bit_type,
                                type_type,
-                               type_sum>
+                               type_sum>, public DifferentiateNode<Type>
 {
 public:
     using xtd::OneOf<empty_type, unit_type, type_product, bit_type, type_type, type_sum>::OneOf;
 
-    std::generator<Expression&> EnumerateMembers()
+
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT& self)
     {
-
+        return self.Invoke([](auto&& p) {return p.GetChildren(); });
     }
-
 };
 
 
-class lambda_value
+class lambda_value : public Node
 {
-public:
-    Expression* m_parent = nullptr;
     std::vector<Expression> m_parameters;
     xtd::indirect<Expression> m_returnType;
     std::vector<Expression> m_effects;
     xtd::indirect<Expression> m_body;
     std::vector<Expression> m_genericParameters;
+
+public:
+
+    lambda_value(std::vector<Expression> parameters,
+                 xtd::indirect<Expression> returnType,
+                 std::vector<Expression> effects,
+                 xtd::indirect<Expression> body,
+                 std::vector<Expression> genericPar)
+        : m_parameters(std::move(parameters))
+        , m_returnType(std::move(returnType))
+        , m_effects(std::move(effects))
+        , m_body(std::move(body))
+        , m_genericParameters(std::move(genericPar))
+    {
+    }
+
+    template<class TT>
+    auto& GetParameters(this TT& self)
+    {
+        return self.m_parameters;
+    }
+
+    template<class TT>
+    auto& GetReturnType(this TT& self)
+    {
+        return *self.m_returnType;
+    }
+
+    template<class TT>
+    auto& GetEffects(this TT& self)
+    {
+        return self.m_effects;
+    }
+
+    template<class TT>
+    auto& GetBody(this TT& self)
+    {
+        return *self.m_body;
+    }
+
+    template<class TT>
+    auto& GetGenericParameters(this TT& self)
+    {
+        return self.m_genericParameters;
+    }
 
 
     template<class TT>
@@ -181,80 +230,134 @@ public:
         co_yield std::ranges::elements_of(self.m_effects);
         co_yield *self.m_body;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-
 };
-class UntypedNumeric
+
+class UntypedNumeric : public Node
 {
 public:
-    nsExpression::Expression* m_parent = nullptr;
     std::wstring m_value;
+
+    UntypedNumeric(std::wstring s)
+        : m_value(std::move(s))
+    {
+
+    }
 
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
 };
-class value_product
+class value_product : public Node
 {
-public:
-    Expression* m_parent = nullptr;
     std::vector<Expression> m_entries;
-    static const Expression* GetEntryDeclaration(const Expression& entry);
-    std::optional<std::string> GetEntryName(std::size_t index) const;
-    const Expression* FindNamedEntry(std::string_view name) const;
-    bool IsNamedTuple() const;
-    bool IsTypeTuple() const;
-    bool IsValueTuple() const;
-    // Both layouts must already be reduced, fully named tuple types.
-    std::vector<std::size_t> MatchNamedLayout(const value_product& layout) const;
+public:
+
+    template<class TT> 
+    auto& GetEntries(this TT& self)
+    {
+        return self.m_entries;
+    }
 
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_yield std::ranges::elements_of(self.m_entries);
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-
 };
-class RuntimeAccumulator
+
+class RuntimeAccumulator : public Node
 {
-    xtd::indirect<Expression> m_type;
-    xtd::indirect<Value> m_currentValue;
+    xtd::indirect<nsExpression::Expression> m_type;
+    xtd::indirect<nsExpression::Value> m_currentValue;
 
 public:
+    
+    RuntimeAccumulator(xtd::indirect<nsExpression::Expression> type, xtd::indirect<nsExpression::Value> curVal)
+        : m_type(type)
+        , m_currentValue(curVal)
+    {
+    }
+
+    template<class TT>
+    
+    ExprGenerator<TT> GetChildren(this TT& self)
+    {
+        co_yield *self.m_type;
+        Expression exp = *self.m_currentValue;
+        co_yield exp;
+    }
+
     template<class TT>
     auto& GetType(this TT& self)
     {
         return *self.m_type;
     }
-
     template<class TT>
     auto& GetValue(this TT& self)
     {
         return *self.currentValue;
     }
-
-
 };
-class Void
+
+
+class unit_value : public Node
 {
+public:
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT& self)
+    {
+        co_return;
+    }
 
 };
-class BitValue
+class BitValue : public Node
 {
     bool m_value;
 public:
 
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT& self)
+    {
+        co_return;
+    }
+    explicit BitValue(bool value)
+    : m_value(value)
+    {
+
+    }
     bool IsSet() const
     {
         return m_value;
     }
+    bool IsUnset() const
+    {
+        return not m_value;
+    }
+};
+
+class IntrinsicValue : public Node
+{
+    std::wstring m_key;
+public:
+    explicit IntrinsicValue(std::wstring key)
+        : m_key(std::move(key))
+    {
+    }
+
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT& self)
+    {
+        co_return;
+    }
+
+    template<class TT>
+    auto& GetKey(this TT& self)
+    {
+        return self.m_key;
+    }
+
 
 };
 
@@ -263,17 +366,23 @@ class Value : public xtd::OneOf<UntypedNumeric,
                                 value_product,
                                 RuntimeAccumulator,
                                 Type,
-                                Void,
-                                BitValue>
+                                unit_value,
+                                bit_type,
+                                BitValue,
+                                IntrinsicValue>, public DifferentiateNode<Value>
 {
 public:
-    using xtd::OneOf<UntypedNumeric,lambda_value, value_product, RuntimeAccumulator, Type, Void, BitValue>::OneOf;
+    using xtd::OneOf<UntypedNumeric,lambda_value, value_product, RuntimeAccumulator, Type, unit_value, bit_type, BitValue, IntrinsicValue>::OneOf;
 
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT& self)
+    {
+        return self.Invoke([](auto&& p) {return p.GetChildren(); });
+    }
 };
 
-class ReturnInvokation final
+class ReturnInvokation final : public Node
 {
-    Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_returnExpression;
 
 public:
@@ -287,8 +396,7 @@ public:
     {
         co_yield *self.m_returnExpression;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
+
     template<class TT>
     auto& GetReturnExpression(this TT& self)
     {
@@ -296,14 +404,15 @@ public:
     }
 
 };
-class TemplateInvokation final
+
+
+class TemplateInvokation final : public Node
 {
-      Expression* m_parent = nullptr;
       xtd::indirect<Expression> m_callable;
       std::vector<Expression> m_args;
 
 public:
-    TemplateInvokation(xtd::indirect<Expression> callable,std::vector<Expression> args)
+    TemplateInvokation(xtd::indirect<Expression> callable, std::vector<Expression> args)
         : m_callable(std::move(callable))
         , m_args(std::move(args))
     {
@@ -319,7 +428,7 @@ public:
     template<class TT>
     auto& GetArgs(this TT& self)
     {
-        return *self.m_args;
+        return self.m_args;
     }
 
 
@@ -329,13 +438,12 @@ public:
         co_yield *self.m_callable;
         co_yield std::ranges::elements_of(self.m_args);
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
 
 };
-class NamedInvokation final
+
+
+class NamedInvokation final : public Node
 {
-    Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_callable;
     std::vector<Expression> m_args;
 
@@ -364,18 +472,17 @@ public:
     {
         return self.m_args;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-
 };
-class NamespaceAccessInvokation final
+
+
+
+class TypeLevelAccessInvokation final : public Node
 {
-    nsExpression::Expression* m_parent = nullptr;
     xtd::indirect<nsExpression::Expression> m_left;
     xtd::indirect<nsExpression::Expression> m_right;
 
 public:
-    NamespaceAccessInvokation(xtd::indirect<nsExpression::Expression> left, xtd::indirect<nsExpression::Expression> right)
+    TypeLevelAccessInvokation(xtd::indirect<nsExpression::Expression> left, xtd::indirect<nsExpression::Expression> right)
         : m_left(std::move(left))
         , m_right(std::move(right))
     {
@@ -398,14 +505,10 @@ public:
     {
         return *self.m_right;
     }
-
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-
 };
-class MemberLookupInvokation final
+
+class MemberLookupInvokation final : public Node
 {
-    Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_left;
     xtd::indirect<Expression> m_right;
 
@@ -436,16 +539,14 @@ public:
         co_yield *self.m_right;
     }
 
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-
 };
-class RuntimeUnaryOperatorInvokation final
+
+class RuntimeUnaryOperatorInvokation final : public Node
 {
 public:
     enum class Type { Negation };
+
 private:
-    Expression* m_parent = nullptr;
     Type m_operator;
     xtd::indirect<Expression> m_operand;
 
@@ -465,16 +566,13 @@ public:
     {
         co_yield *self.m_operand;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-
 };
-class RuntimeBinaryOperatorInvokation final
+
+class RuntimeBinaryOperatorInvokation final : public Node
 {
 public:
     enum class Type {Addition, Subtraction, Multiplication};
 private:
-    Expression* m_parent = nullptr;
     Type m_type;
     xtd::indirect<Expression> m_operand1;
     xtd::indirect<Expression> m_operand2;
@@ -506,14 +604,13 @@ public:
         co_yield *self.m_operand1;
         co_yield *self.m_operand2;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-
 
 };
-class UnconditionalConversionInvokation final
+
+
+
+class UnconditionalConversionInvokation final : public Node
 {
-    Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_left;
     xtd::indirect<Expression> m_right;
 
@@ -538,14 +635,10 @@ public:
     {
         return *self.m_right;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
 
 };
-class AssignmentInvokation final
+class AssignmentInvokation final : public Node
 {
-    Expression* m_parent = nullptr;
-
     xtd::indirect<Expression> m_left;
     xtd::indirect<Expression> m_right;
 
@@ -575,17 +668,8 @@ public:
         return *self.m_right;
     }
 
-    Expression* GetParent() const
-    {
-        return m_parent;
-    }
-
-    void SetParent(Expression* parent)
-    {
-        m_parent = parent;
-    }
 };
-class WithInvokation final
+class WithInvokation final : public Node
 {
     xtd::indirect<Expression> m_left;
     xtd::indirect<Expression> m_right;
@@ -607,11 +691,10 @@ public:
 
 
 };
-
-class Invokation : public xtd::OneOf<RuntimeUnaryOperatorInvokation, RuntimeBinaryOperatorInvokation, ReturnInvokation, TemplateInvokation, NamedInvokation, NamespaceAccessInvokation, MemberLookupInvokation, UnconditionalConversionInvokation, AssignmentInvokation>
+class Invokation : public xtd::OneOf<RuntimeUnaryOperatorInvokation, RuntimeBinaryOperatorInvokation, ReturnInvokation, TemplateInvokation, NamedInvokation, TypeLevelAccessInvokation, MemberLookupInvokation, UnconditionalConversionInvokation, AssignmentInvokation>
 {
 public:
-    using xtd::OneOf<RuntimeUnaryOperatorInvokation, RuntimeBinaryOperatorInvokation, ReturnInvokation, TemplateInvokation, NamedInvokation, NamespaceAccessInvokation, MemberLookupInvokation, UnconditionalConversionInvokation, AssignmentInvokation>::OneOf;
+    using xtd::OneOf<RuntimeUnaryOperatorInvokation, RuntimeBinaryOperatorInvokation, ReturnInvokation, TemplateInvokation, NamedInvokation, TypeLevelAccessInvokation, MemberLookupInvokation, UnconditionalConversionInvokation, AssignmentInvokation>::OneOf;
 
     Expression* GetParent() const
     {
@@ -627,20 +710,20 @@ public:
         return self.Invoke([](auto& p) {return p.GetChildren(); });
     }  
 };
-class RefName final : public std::wstring
+class RefName final : public std::wstring, public Node
 {
 public:
-    using std::wstring::wstring;
-    Expression* m_parent = nullptr;
+    
+    RefName(std::wstring w)
+        : std::wstring(std::move(w))
+    {
 
+    }
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_return;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-
 };
 class SideEffect final
 {
@@ -675,9 +758,8 @@ public:
     void SetParent(Expression* parent) { m_parent = parent; }
 };
 
-class Declaration final
+class Declaration final : public Node
 {
-    Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_typeExpression;
     std::wstring m_name;
     std::uint64_t m_identityId;
@@ -710,13 +792,11 @@ public:
     {
         co_yield *self.m_typeExpression;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
 
 };
-class BlockExpression final
+
+class BlockExpression final : public Node
 {
-    Expression* m_parent = nullptr;
     std::vector<Expression> m_content;
 public:   
     BlockExpression(std::vector<Expression> m)
@@ -735,18 +815,12 @@ public:
     {
         co_yield std::ranges::elements_of(self.m_content);
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-    template<class TT> auto& GetContent(this TT& self)
-    {
-        return self.m_content;
-    }
+
 
 };
-class BrachingExpression final
+class BrachingExpression final : public Node
 {
 private:
-    Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_condition;
     xtd::indirect<Expression> m_trueCase;
     xtd::indirect<Expression> m_falseCase;
@@ -787,15 +861,11 @@ public:
         co_yield *self.m_trueCase;
         co_yield *self.m_falseCase;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-
-
-
 };
-class Eval final
+
+
+class Eval final : public Node
 {
-    Expression* m_parent = nullptr;
     xtd::indirect<Expression> m_expression;
 public:
     Eval(xtd::indirect<Expression> expr)
@@ -805,14 +875,16 @@ public:
     }
 
     template<class TT>
+    auto& GetExpression(this TT& self)
+    {
+        return *self.m_expression;
+    }
+
+    template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
         co_yield *self.m_expression;
     }
-    Expression* GetParent() const { return m_parent; }
-    void SetParent(Expression* parent) { m_parent = parent; }
-
-
 };
 
 
@@ -824,7 +896,7 @@ class Expression : public xtd::OneOf<Declaration,
                                      RefName,
                                      BlockExpression,
                                      BrachingExpression,
-                                     Eval>
+                                     Eval>, public DifferentiateNode<Expression>
 {
 public:
     using xtd::OneOf<Declaration, Invokation, Value, SideEffect, RefName, BlockExpression, BrachingExpression, Eval>::OneOf;
@@ -841,16 +913,6 @@ public:
     using DeclarationRef = std::optional<std::reference_wrapper<const Expression>>;
     using ExecutionPath = std::vector<const Expression*>;
     using ExecutionPaths = std::vector<ExecutionPath>;
-
-    template<class TT>
-    Expression* GetParent(this TT& self)
-    {
-        return self.Invoke([](auto& node) { return node.GetParent();});    
-    }
-    void SetParent(Expression* parent)
-    {
-         Invoke([&](auto& node){node.SetParent(parent);});
-    }
 
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
@@ -891,7 +953,7 @@ public:
 
         for (const auto& c : GetChildren())
         {
-            if (const auto f = FindConstexprVariable(name))
+            if (const auto f = c.FindConstexprVariable(name))
                 return *f;
         }
 
@@ -902,76 +964,7 @@ public:
         return std::nullopt;
     }
 
-    std::optional<Declaration*> FindRuntimeVariable(std::string_view name) const
-    {
-        const Expression* child = this;
-
-        for (const auto scope : GetPathToRoot())
-        {
-            if (const auto* l = scope.As<Value, lambda_value>())
-            {
-                if (std::ranges::any_of(l->m_genericParameters, [&](const Expression& p) { return &p == child; }))
-                    continue;
-
-                for (const auto& p : l->m_parameters)
-                {
-                    if (&p == child) break;
-                    /*
-                    if (const auto* d = p.As<Declaration>(); d && d->m_name == name && d->IsRuntimeVariable())
-                        return std::cref(p);
-                    */
-                }
-
-                continue;
-
-            }
-
-            if (scope.Is<xtd::TypeCollection<BrachingExpression, Eval>>() or scope.As<Invokation, TemplateInvokation>() or scope.As<Invokation, NamespaceAccessInvokation>() or scope.As<Invokation, MemberLookupInvokation>())
-                continue;
-
-
-            for (const auto& entry : scope.GetChildren())
-            {
-                if (&entry == child)
-                    break;
-
-                for (const auto& d : entry.GetIntroducedDeclarations())
-                {
-                    /*
-                    if (const auto* decl = d.As<Declaration>(); decl->m_name == name && decl->IsRuntimeVariable())
-                        return std::cref(d);
-                    */
-                }
-            }
-        }
-
-        return std::nullopt;
-    }
-    
-    ExecutionPaths EnumeratePaths(ExecutionPaths paths = { {} }) const;
-
-    static bool HasReturned(const ExecutionPath& path) 
-    {
-        return !path.empty() && path.back()->As<Invokation, ReturnInvokation>();
-    }
-    static ExecutionPaths TruncateAt(const ExecutionPaths& paths, const Expression& sentinel)
-    {
-        ExecutionPaths result;
-        for (const auto& path : paths)
-        {
-            auto end = std::ranges::find(path, &sentinel);
-            if (end != path.end())
-            {
-                result.emplace_back(path.begin(), end);
-            }
-        }
-        return result;
-    }
-    std::vector<const Expression*> GetReturnExitedBlocks() const;
-
-};
-
-Expression::ExecutionPaths Expression::EnumeratePaths(ExecutionPaths paths) const
+    Expression::ExecutionPaths EnumeratePaths(ExecutionPaths paths) const
 {
     if (std::ranges::all_of(paths, &HasReturned))
         return paths;
@@ -1015,9 +1008,9 @@ Expression::ExecutionPaths Expression::EnumeratePaths(ExecutionPaths paths) cons
             paths = child.EnumeratePaths(std::move(paths));
         }        
     }
-    else if (const auto* t = As<Value, value_product>(); t && !t->IsTypeTuple())
+    else if (const auto* t = As<Value, value_product>(); t /* && !t->IsTypeTuple() */ )
     {
-        for (const auto& entry : t->m_entries)
+        for (const auto& entry : t->GetEntries())
         {
             paths = entry.EnumeratePaths(std::move(paths));
         }     
@@ -1038,6 +1031,28 @@ Expression::ExecutionPaths Expression::EnumeratePaths(ExecutionPaths paths) cons
     }
     return paths;
 }
+
+    static bool HasReturned(const ExecutionPath& path) 
+    {
+        return !path.empty() && path.back()->As<Invokation, ReturnInvokation>();
+    }
+    static ExecutionPaths TruncateAt(const ExecutionPaths& paths, const Expression& sentinel)
+    {
+        ExecutionPaths result;
+        for (const auto& path : paths)
+        {
+            auto end = std::ranges::find(path, &sentinel);
+            if (end != path.end())
+            {
+                result.emplace_back(path.begin(), end);
+            }
+        }
+        return result;
+    }
+    std::vector<const Expression*> GetReturnExitedBlocks() const;
+
+};
+
 
 
 class Converions
@@ -1141,7 +1156,7 @@ class Converions
                 if (args.size() != 2)
                     throw std::logic_error("Expected two operands");
 
-                return nsExpression::Expression::TInvokation(NamespaceAccessInvokation
+                return nsExpression::Expression::TInvokation(TypeLevelAccessInvokation
                     (
                         xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[0])),
                         xtd::indirect<nsExpression::Expression>::FromValue(std::move(args[1]))
@@ -1267,14 +1282,18 @@ class Converions
         auto args = s.GetArgs() | std::views::transform([](const auto& arg) {return FromSemantics(arg);}) | std::ranges::to<std::vector>();
         auto body = s.GetBody() | std::views::transform([](const auto& expr) {return FromSemantics(expr);}) | std::ranges::to<std::vector>();
 
-        return nsExpression::ValueExpression(nsExpression::lambda_value{.m_parameters = std::move(args),
-                                                                        .m_returnType = Ptr::FromValue(nsExpression::RefName(L"auto")),
-                                                                        .m_body = Ptr::FromValue(nsExpression::BlockExpression(std::move(body)))});
+        nsExpression::lambda_value l(args,
+                                     Ptr::FromValue(nsExpression::RefName(L"auto")),
+                                     {},
+                                     Ptr::FromValue(nsExpression::BlockExpression(std::move(body))),
+                                     {});
+
+        return nsExpression::Value(l);
     }
 
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TNumeric& s)
     {        
-        return nsExpression::ValueExpression(nsExpression::UntypedNumeric(nullptr,s.m_literal.m_digits));
+        return nsExpression::Value(nsExpression::UntypedNumeric(s.m_literal.m_digits));
     }
 
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics::TDeclar& s)
@@ -1294,11 +1313,6 @@ class CallFrame
     std::unordered_map<std::wstring, RuntimeAccumulator> m_variables;
 
 public:
-    bool Emplace(std::wstring name, Expression value)
-    {
-        return m_variables.emplace(std::move(name), std::move(value)).second;
-    }
-
     std::optional<RuntimeAccumulator*> Get(std::wstring_view name)
     {
         auto& variables = m_variables;
@@ -1308,7 +1322,16 @@ public:
 
         return std::nullopt;
     }
-    
+    bool AddNew(std::wstring name, Type type)
+    {
+        static const auto uninittype = TypeLevelAccessInvokation(xtd::indirect<nsExpression::Expression>::FromValue(RefName(L"sys")),xtd::indirect<nsExpression::Expression>::FromValue(RefName(L"uninitialized")));
+        auto initType = TemplateInvokation(xtd::indirect<nsExpression::Expression>::FromValue(uninittype), { Expression(Value(type)) });
+
+        m_variables.emplace(std::move(name),
+            RuntimeAccumulator(xtd::indirect<nsExpression::Expression>::FromValue(initType),
+                               xtd::indirect<nsExpression::Value>::FromValue(Value(unit_value())))); // not yet done
+    }
+
 };
 
 class ExecutionContext
@@ -1323,23 +1346,16 @@ public:
 
         return m_stack.back().Get(name);
     }
-    void Add(CallFrame f)
+    
+    template<class TT>
+    auto& GetFrame(this TT& self)
     {
-        m_stack.push_back(std::move(f));
-    }
-    bool Add(std::wstring name, Expression value)
-    {
-        if (m_stack.empty())
-        {
-            throw std::logic_error("No active call frame");
-        }
-
-        return m_stack.back().Emplace(std::move(name), std::move(value));
+        return self.m_stack.back();
     }
     
-    bool AddNew(std::wstring name, Type type)
+    auto& PushFrame()
     {
-        auto type = TemplateInvokation(NamespaceAccessInvokation("sys", "uninitialized"), type);
+        return m_stack.emplace_back();
     }
 
     void Ret()
@@ -1384,7 +1400,7 @@ public:
     {
         auto ref = ReduceReference(sf.GetVariable(),context);
 
-        if (auto stackvariable = ref.As<RuntimeAccumulator>())
+        if (auto stackvariable = ref.As<Value,RuntimeAccumulator>())
         {
             stackvariable->GetType() = Reduce(*sf.GetResultType(),context);
         }
@@ -1393,7 +1409,7 @@ public:
             // error
         }
 
-        return Value(Void());
+        return Value(unit_value());
     }
     static Expression ReduceBlock(const BlockExpression& expr, ExecutionContext& context)
     {
@@ -1405,7 +1421,7 @@ public:
                 return stmtresult;
         }
 
-        return Value(Void());
+        return Value(unit_value());
     }
     static Expression ReduceDeclaration(const Declaration& decl, ExecutionContext& context)
     {
@@ -1414,7 +1430,7 @@ public:
         if (type.Is<Value, Type, type_type>())
             return empty_type();
 
-        context.AddNew(decl.GetName(), *type.As<Type>());
+        context.GetFrame().AddNew(decl.GetName(), *type.As<Value,Type>());
         return **context.Find(decl.GetName());
     }
     static Expression ReduceBranching(const BrachingExpression& br, ExecutionContext& context)
@@ -1425,22 +1441,21 @@ public:
             if (bitValue->IsSet())
             {
                 Reduce(br.GetTrueCase(), context);
-                return Void();
+                return unit_value();
             }
 
 
         Reduce(br.GetFalseCase(), context);
 
-        return Void();
+        return unit_value();
     }
     static Expression ReduceWithInvokation(const WithInvokation& i, ExecutionContext& context)
     {
         const auto left =  Reduce(i.GetLeft(),context);
         const auto right = Reduce(i.GetRight(), context);
 
-        if (left.Is<Type>())
+        if (left.Is<Value,Type>())
         {
-
         }
 
 
@@ -1472,7 +1487,7 @@ public:
 
 
     }
-    static Expression ReduceNamespaceAccessInvokation(const NamespaceAccessInvokation& t, ExecutionContext& context)
+    static Expression ReduceNamespaceAccessInvokation(const TypeLevelAccessInvokation& t, ExecutionContext& context)
     {
         const auto left     = Reduce(t.GetLeft(), context);
         const auto right    = Reduce(t.GetRight(), context);
@@ -1507,7 +1522,7 @@ public:
             return ReduceNamedInvocation(*d, context);
         }
 
-        if (const auto d = invokation.As<NamespaceAccessInvokation>())
+        if (const auto d = invokation.As<TypeLevelAccessInvokation>())
         {
             return ReduceNamespaceAccessInvokation(*d, context);
         }
@@ -1566,8 +1581,9 @@ public:
     }
     static Expression ReduceEval(const Eval& eval, ExecutionContext& context)
     {
-        const auto result = Reduce(eval.m_expression, context);
-        if (not result.IsLiteralEquivalent())
+        const auto result = Reduce(eval.GetExpression(), context);
+
+//        if (not result.IsLiteralEquivalent())
         {
             // error
         }
@@ -1584,103 +1600,59 @@ public:
             return **optVariable;
 
         Expression(ref).FindConstexprVariable(ref);
-
         return ref;
     }
-    static Expression ReduceLambdaInvocation(const lambda_value& lambda,const std::vector<Expression>& args,ExecutionContext& context)
+    static Expression ReduceLambdaInvocation(const lambda_value& lambda, const std::vector<Expression>& args, ExecutionContext& context)
     {
-        if (args.size() != lambda.m_parameters.size())
-            throw std::logic_error("Argument count mismatch");
+        const auto rlambda = Reduce(lambda, context);
+        auto& frame = context.PushFrame();
 
-        if (!lambda.m_genericParameters.empty() || !lambda.m_effects.empty())
-            throw std::logic_error("Unsupported lambda");
-
-        CallFrame frame;
-
-        for (const auto i : std::views::iota(0u, args.size()))
+        for (const auto& [parameter, arg] : std::views::zip(rlambda.As<Value,lambda_value>()->GetParameters(), args))
         {
-            const auto* parameter = lambda.m_parameters[i].As<Declaration>();
-
-            if (not parameter)
-                throw std::logic_error("Expected parameter declaration");
-
-            if (not frame.Emplace(parameter->GetName(), args[i]))
-                throw std::logic_error("Duplicate parameter");
-        }
-
-        context.Add(std::move(frame));
-
-        try
-        {
-
-            for (std::size_t i = 0; i < args.size(); ++i)
+            if (auto decl = parameter.As<Declaration>())
             {
-                const auto* parameter = lambda.m_parameters[i].As<Declaration>();
-                const auto type = Reduce(parameter->GetDeclaredType(), context);
+                frame.AddNew(decl->GetName(), *Reduce(decl->GetTypeExpression(),context).As<Value,Type>());
 
-                if (not MatchesType(args[i], type))
-                    throw std::logic_error("Parameter type mismatch");
+                ReduceAssignment(AssignmentInvokation
+                (
+                    xtd::indirect<nsExpression::Expression>::FromValue(Expression(RefName(decl->GetName()))),
+                    xtd::indirect<nsExpression::Expression>::FromValue(arg)
+                ),context);
+
             }
-
-            auto result = ReduceLambdaBody(*lambda.m_body, context);
-
-            const auto returnType = Reduce(*lambda.m_returnType, context);
-
-            if (!MatchesType(result, returnType))
-                throw std::logic_error("Return type mismatch");
-
-            context.Ret();
-
-            return result;
         }
-        catch (...)
-        {
-            context.Ret();
-            throw;
-        }
-    } 
+
+        const auto block = rlambda.As<Value,lambda_value>()->GetBody();
+        const auto returnType = Reduce(rlambda.As<Value,lambda_value>()->GetReturnType(), context);
+        const auto result = Reduce(block, context);
+
+        context.Ret();
+        return result;
+    }
     static Expression ReduceNamedInvocation(const NamedInvokation& call,ExecutionContext& context)
     {
         const auto callable = Reduce(call.GetCallable(), context);
 
         auto args = call.GetArguments() | std::views::transform([&](const auto& arg) {return Reduce(arg, context);}) | std::ranges::to<std::vector>();
 
-        if (const auto* intrinsic = callable.As<ValueExpression, IntrinsicFunction>())
+        if (const auto* intrinsic = callable.As<Value, IntrinsicValue>())
             return ReduceIntrinsic(*intrinsic, args, context);
 
-        if (const auto* lambda = callable.As<ValueExpression, lambda_value>())
+        if (const auto* lambda = callable.As<Value, lambda_value>())
             return ReduceLambdaInvocation(*lambda, args, context);
 
         throw std::logic_error("Unsupported callable");
     }
-    static Expression ReduceIntrinsic(const IntrinsicFunction& function,const std::vector<Expression>& args, ExecutionContext& context)
+    static Expression ReduceIntrinsic(const IntrinsicValue& function,const std::vector<Expression>& args, ExecutionContext& context)
     {
-        switch (function.GetType())
-        {
-        case IntrinsicFunction::Type::Nand:
-            return ReduceNand(args, context);
-        }
-
         throw std::logic_error("Unknown intrinsic");
     }
     static Expression ReduceAssignment(const AssignmentInvokation& call, ExecutionContext& context)
     {
-        const auto* declaration = call.GetLeft().As<Declaration>();
+        const auto left  = Reduce(call.GetLeft(), context);
+        const auto right = Reduce(call.GetRight(), context);
 
-        if (!declaration)
-            throw std::logic_error("Expected initializing assignment");
-
-        auto type = Reduce(declaration->GetDeclaredType(), context);
-
-        auto value = Reduce(call.GetRight(), context);
-
-        if (!MatchesType(value, type))
-            throw std::logic_error("Initialization type mismatch");
-
-        if (!context.Add(declaration->GetName(), std::move(value)))
-            throw std::logic_error("Duplicate declaration");
-
-        return ValueExpression(unit_type{});
+        return Value(unit_type{});
     }
     static Expression ReduceProductType(const type_product& product, ExecutionContext& context)
     {
@@ -1689,67 +1661,32 @@ public:
 
         for (const auto& entry : product.m_entries)
         {
-            const auto* declaration = entry.As<Declaration>();
-
-            auto type = declaration
-                ? Reduce(declaration->GetDeclaredType(), context)
-                : Reduce(entry, context);
-
-            const auto* value = type.As<ValueExpression>();
-
-            if (!value || !value->IsTypeValue())
-                throw std::logic_error("Expected product component type");
-
-            if (declaration)
-            {
-                entries.emplace_back(Declaration(xtd::indirect<Expression>::FromValue(std::move(type)),declaration->GetName()));
-            }
-            else
-            {
-                entries.emplace_back(std::move(type));
-            }
+            Reduce(entry, context);
         }
 
-        return ValueExpression(type_product{ .m_identity = product.m_identity, .m_entries = std::move(entries)});
-    }
-    static Expression ReduceLambdaBody(const Expression& body, ExecutionContext& context)
-    {
-        const auto* block = body.As<BlockExpression>();
-
-        if (!block)
-            throw std::logic_error("Expected function body");
-
-        const auto& content = block->GetContent();
-
-        if (content.size() != 1)
-            throw std::logic_error("Unsupported function body");
-
-        if (const auto* ret = content.front().As<Invokation, ReturnInvokation>())
-            return Reduce(ret->GetReturnExpression(), context);
-
-        throw std::logic_error("Expected return invocation");
+        return Value(type_product{ .m_entries = entries });
     }
     static Expression ReduceNand(const std::vector<Expression>& args, ExecutionContext& context)
     {
         if (args.size() != 2)
             throw std::logic_error("NAND expects two arguments");
 
-        const auto* a = args[0].As<ValueExpression, bit_value>();
-        const auto* b = args[1].As<ValueExpression, bit_value>();
+        const auto* a = args[0].As<Value, BitValue>();
+        const auto* b = args[1].As<Value, BitValue>();
 
         if (!a || !b)
             throw std::logic_error("NAND expects bit values");
 
-        return ValueExpression(bit_value{.m_value = !(a->m_value && b->m_value)});
+        return Value(BitValue(!(a->IsSet() && b->IsSet())));
     }
     static Expression ReduceUnconditionalConversion(const UnconditionalConversionInvokation& call, ExecutionContext& context)
     {
         const auto source = Reduce(call.GetLeft(), context);
         const auto target = Reduce(call.GetRight(), context);
 
-        if (const auto* number = source.As<ValueExpression, UntypedNumeric>())
+        if (const auto* number = source.As<Value, UntypedNumeric>())
         {
-            if (target.Is<ValueExpression, bit_type>())
+            if (target.Is<Value, bit_type>())
                 return NumericToBit(*number, context);
         }
 
@@ -1772,21 +1709,18 @@ public:
             value = digit == L'1';
         }
 
-        return ValueExpression(bit_value{.m_value = value});
+        return Value(BitValue(value));
     }
-    
-    
-
     static std::optional<std::size_t> GetBitSize(const Expression& type)
     {
-        if (type.Is<ValueExpression, bit_type>())
+        if (type.Is<Value, bit_type>())
             return 1;
 
-        if (const auto* t = type.As<ValueExpression, value_product>())
+        if (const auto* t = type.As<Value, value_product>())
         {
             std::size_t size = 0;
 
-            for (const auto& entry : t->m_entries)
+            for (const auto& entry : t->GetEntries())
             {
                 const auto entrySize = GetBitSize(entry);
 
@@ -1800,35 +1734,6 @@ public:
         }
 
         return std::nullopt;
-    }
-    static bool MatchesType(const Expression& value,const Expression& type)
-    {
-        if (type.Is<ValueExpression, bit_type>())
-            return value.Is<ValueExpression, bit_value>();
-
-        if (type.Is<ValueExpression, type_type>())
-        {
-            const auto* v = value.As<ValueExpression>();
-            return v && v->IsTypeValue();
-        }
-
-        if (const auto* t = type.As<ValueExpression, value_product>())
-        {
-            const auto* v = value.As<ValueExpression, value_product>();
-
-            if (!v || v->m_entries.size() != t->m_entries.size())
-                return false;
-
-            for (std::size_t i = 0; i < t->m_entries.size(); ++i)
-            {
-                if (!MatchesType(v->m_entries[i],t->m_entries[i]))
-                    return false;
-            }
-
-            return true;
-        }
-
-        return false;
     }
 };
 

@@ -313,7 +313,6 @@ public:
 	{
 		return TupleExpression(std::move(value));
 	}
-
 	std::wstring ToString() const
 	{
 		std::wstring s = L"TupleExpression{";
@@ -329,8 +328,6 @@ public:
 	}
 
 };
-
-
 
 template<class Expression>
 struct BlockExpression
@@ -488,6 +485,46 @@ public:
 	}
 
 };
+struct RegionStatement
+{
+	Name m_name;
+
+public:
+
+	static std::optional<RegionStatement> Read(ConsumableSpan& tokens)
+	{
+		const auto saved = tokens.CreateSavePoint();
+
+		auto optRegion = Take<Region>(tokens);
+
+		if (not optRegion)
+			return std::nullopt;
+
+		const auto optName = Take<Name>(tokens);
+
+		if (not optName)
+			return std::nullopt;
+
+		return RegionStatement::FromParts(*optName);
+	}
+
+	RegionStatement(Name name)
+		: m_name(name)
+	{
+	}
+
+	static RegionStatement FromParts(Name n)
+	{
+		return RegionStatement(n);
+	}
+
+	std::wstring ToString() const
+	{
+		return L"region " + m_name.ToString();
+	}
+
+};
+
 
 
 template<class Expression> struct LeafExpression
@@ -496,7 +533,8 @@ template<class Expression> struct LeafExpression
 					BlockExpression<Expression>,
 					TupleExpression<Expression>,
 					IfExpression<Expression>,
-					DependentExpression<Expression>>
+					DependentExpression<Expression>,
+					RegionStatement>
 {
 public:
 
@@ -505,7 +543,8 @@ public:
 		BlockExpression<Expression>,
 		TupleExpression<Expression>,
 		IfExpression<Expression>,
-		DependentExpression<Expression>>::OneOf;
+		DependentExpression<Expression>,
+		RegionStatement>::OneOf;
 
 	static std::optional<LeafExpression<Expression>> Read(ConsumableSpan& span)
 	{
@@ -537,6 +576,11 @@ public:
 		span.RestoreLastSavePoint();
 
 		if (const auto optIf = IfExpression<Expression>::Read(span))
+			return *optIf;
+
+		span.RestoreLastSavePoint();
+
+		if (const auto optIf = RegionStatement::Read(span))
 			return *optIf;
 
 		span.RestoreLastSavePoint();

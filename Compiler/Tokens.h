@@ -448,6 +448,20 @@ public:
 		return xtd::SourceRange::FromLocation(m_location).WithLength(2);
 	}
 };
+class Region final
+{
+public:
+	xtd::SourceLocation m_location;
+	std::wstring ToString() const
+	{
+		return L"region";
+	}
+	xtd::SourceRange GetSourceRange() const
+	{
+		return xtd::SourceRange::FromLocation(m_location).WithLength(6);
+	}
+};
+
 class Eof final
 {
 public:
@@ -697,13 +711,10 @@ public:
 
 };
 
-using TTokenBase =
-xtd::OneOf<Substructural, Numeric, If,Operator, OpenList, CloseList, OpenBlock, CloseBlock, OpenTuple, CloseTuple, Name, EndStatemnet, Separator, OpenDependent, CloseDependent, Eof, Trash, OpenRangeComment, CloseRangeComment, StartLineComment, NewLine>;
-
-class Token final : public TTokenBase
+class Token final : public xtd::OneOf<Substructural, Region, Numeric, If, Operator, OpenList, CloseList, OpenBlock, CloseBlock, OpenTuple, CloseTuple, Name, EndStatemnet, Separator, OpenDependent, CloseDependent, Eof, Trash, OpenRangeComment, CloseRangeComment, StartLineComment, NewLine>
 {
-	public:
-	using TTokenBase::OneOf;
+public:
+	using xtd::OneOf<Substructural, Region, Numeric, If, Operator, OpenList, CloseList, OpenBlock, CloseBlock, OpenTuple, CloseTuple, Name, EndStatemnet, Separator, OpenDependent, CloseDependent, Eof, Trash, OpenRangeComment, CloseRangeComment, StartLineComment, NewLine>::OneOf;
 
 	bool IsSemantic() const
 	{

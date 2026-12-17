@@ -218,7 +218,12 @@ std::generator<Token> Tokens::Tokenize(CCharacterSpan text)
 				co_yield Substructural(InstrinsicSubstructural{ location });
 				location = location.WithChars(std::wstring_view(L"____intrinsic").size());
 			}
-			
+			else if (IsEqual(name, L"region"))
+			{
+				co_yield Region(location);
+				location = location.WithChars(std::wstring_view(L"region").size());
+			}
+
 			else if (IsEqual(name, L"typePerk"))
 			{
 				co_yield Substructural(TypePerkSubstructural{ location });
