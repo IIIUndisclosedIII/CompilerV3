@@ -718,7 +718,7 @@ public:
 
 	bool IsSemantic() const
 	{
-		return this->Is<xtd::TypeCollection<Numeric, Operator, OpenList, OpenBlock, CloseBlock, OpenTuple, CloseTuple, Name, EndStatemnet, Separator, OpenDependent, CloseDependent, If>>();
+		return this->Is<xtd::TypeCollection<Region,Numeric, Operator, OpenList, OpenBlock, CloseBlock, OpenTuple, CloseTuple, Name, EndStatemnet, Separator, OpenDependent, CloseDependent, If>>();
 	}
 
 	bool IsPuctuation() const

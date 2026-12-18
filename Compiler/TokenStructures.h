@@ -41,7 +41,6 @@ inline std::optional<T> Take(ConsumableSpan& s, auto&& fn)
 };
 
 
-
 template<typename TExpression>
 struct ExpressionOrSeparator : xtd::OneOf<TExpression, Separator>
 {
@@ -525,16 +524,13 @@ public:
 
 };
 
-
-
 template<class Expression> struct LeafExpression
 	: public xtd::OneOf<Value,
 					ListExpression<Expression>,
 					BlockExpression<Expression>,
 					TupleExpression<Expression>,
 					IfExpression<Expression>,
-					DependentExpression<Expression>,
-					RegionStatement>
+					DependentExpression<Expression>>
 {
 public:
 
@@ -543,8 +539,7 @@ public:
 		BlockExpression<Expression>,
 		TupleExpression<Expression>,
 		IfExpression<Expression>,
-		DependentExpression<Expression>,
-		RegionStatement>::OneOf;
+		DependentExpression<Expression>>::OneOf;
 
 	static std::optional<LeafExpression<Expression>> Read(ConsumableSpan& span)
 	{
@@ -579,12 +574,6 @@ public:
 			return *optIf;
 
 		span.RestoreLastSavePoint();
-
-		if (const auto optIf = RegionStatement::Read(span))
-			return *optIf;
-
-		span.RestoreLastSavePoint();
-
 
 		return std::nullopt;
 	}
@@ -634,6 +623,51 @@ public:
 
 		return a;
 
+	}
+
+};
+
+
+class File
+{
+	std::optional<RegionStatement> m_regionDeclaration;
+	Expression m_content;
+
+public:
+	File(std::optional<RegionStatement> region, Expression expr)
+		: m_regionDeclaration(std::move(region))
+		, m_content(std::move(expr))
+	{
+
+	}
+
+
+	template<class TT>
+	auto& GetRegionStatement(this TT& self)
+	{
+		return self.m_regionDeclaration;
+	}
+
+	template<class TT>
+	auto& GetExpression(this TT& self)
+	{
+		return self.m_content;
+	}
+
+
+
+	static std::optional<File> Read(ConsumableSpan& span)
+	{
+		span.RestoreLastSavePoint();
+
+		const auto regionStatement = RegionStatement::Read(span);
+		
+		const auto expr = Expression::Read(span);
+
+		if (not expr)
+			return std::nullopt;
+
+		return File(std::move(regionStatement), std::move(*expr));
 	}
 
 };

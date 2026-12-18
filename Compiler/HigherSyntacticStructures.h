@@ -329,3 +329,23 @@ public:
 	}
 };
 
+HssExpression TypeFromRegion(RegionStatement st, HssExpression content)
+{
+	throw std::logic_error("not implemented");
+}
+
+class HssFile
+{
+public:
+	static std::optional<HssExpression> Read(File& input)
+	{
+		PreParserSpan sp(input.GetExpression().m_elements);
+
+		const auto r = HssExpression::Read(sp);
+
+		if (input.GetRegionStatement())
+			return TypeFromRegion(*input.GetRegionStatement(), *r);
+	
+		return r;
+	}
+};

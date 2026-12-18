@@ -166,7 +166,6 @@ public:
     }
 };
 
-
 class lambda_value : public Node
 {
     std::vector<Expression> m_parameters;
@@ -300,7 +299,6 @@ public:
         return *self.currentValue;
     }
 };
-
 
 class unit_value : public Node
 {
@@ -606,8 +604,6 @@ public:
 
 };
 
-
-
 class UnconditionalConversionInvokation final : public Node
 {
     xtd::indirect<Expression> m_left;
@@ -862,7 +858,6 @@ public:
     }
 };
 
-
 class Eval final : public Node
 {
     xtd::indirect<Expression> m_expression;
@@ -885,8 +880,6 @@ public:
         co_yield *self.m_expression;
     }
 };
-
-
 
 class Expression : public xtd::OneOf<Declaration,
                                      Invokation,
@@ -1051,8 +1044,6 @@ public:
     std::vector<const Expression*> GetReturnExitedBlocks() const;
 
 };
-
-
 
 class Converions
 {
@@ -1281,11 +1272,7 @@ class Converions
         auto args = s.GetArgs() | std::views::transform([](const auto& arg) {return FromSemantics(arg);}) | std::ranges::to<std::vector>();
         auto body = s.GetBody() | std::views::transform([](const auto& expr) {return FromSemantics(expr);}) | std::ranges::to<std::vector>();
 
-        nsExpression::lambda_value l(args,
-                                     Ptr::FromValue(nsExpression::RefName(L"auto")),
-                                     {},
-                                     Ptr::FromValue(nsExpression::BlockExpression(std::move(body))),
-                                     {});
+        nsExpression::lambda_value l(args,Ptr::FromValue(nsExpression::RefName(L"auto")),{},Ptr::FromValue(nsExpression::BlockExpression(std::move(body))),{});
 
         return nsExpression::Value(l);
     }
@@ -1332,7 +1319,6 @@ public:
     }
 
 };
-
 class ExecutionContext
 {
     std::vector<CallFrame> m_stack;
@@ -1362,7 +1348,6 @@ public:
         m_stack.pop_back();
     }
 };
-
 class ExpressionReducer
 {
 public:

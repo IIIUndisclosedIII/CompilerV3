@@ -873,6 +873,7 @@ public:
 
     static IExpression BuildHierarchy(std::wstring_view string);
     static IExpression BuildHierarchy(Expression string);
+    static IExpression BuildHierarchy(File f);
     static Sequence<IExpression> FromPreParser(const HssListExpression<HssExpression>& value);
     static IExpression FromPreParser(const HssExpression& expression);;
     static IExpression FromPreParser(const HssLeafExpression<HssExpression>& leafExpr);
