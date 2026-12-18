@@ -223,18 +223,26 @@ public:
 	static std::optional<HssLambdaExpression> Read(PreParserSpan& input)
 	{
 		const auto tuple = HssTupleExpression<Exp>::Read(input);
-		const auto value = Take<Value>(input);
-		if (not value)
-			return std::nullopt;
 
-		const auto impl  = value->As<Operator>();
-		const auto type  = Exp::Read(input);
+		if (input.Peek().Is<Value,Operator,OperatorImpl>())
+		{
+			input.Consume();
+			const auto type  = Exp::Read(input);
+			const auto block = HssBlockExpression<Exp>::Read(input);
+
+			if (not tuple or not block)
+				return std::nullopt;
+
+			return HssLambdaExpression(Exp::FromSingle(*tuple),type, Exp::FromSingle(*block));
+		}
+
+
 		const auto block = HssBlockExpression<Exp>::Read(input);
 
 		if (not tuple or not block)
 			return std::nullopt;
 
-		return HssLambdaExpression(Exp::FromSingle(*tuple),type, Exp::FromSingle(*block));
+		return HssLambdaExpression(Exp::FromSingle(*tuple), std::nullopt, Exp::FromSingle(*block));
 	}
 };
 

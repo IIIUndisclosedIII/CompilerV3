@@ -335,25 +335,23 @@ public:
     }
 };
 
-class IntrinsicValue : public Node
+
+class IntrinsicNand
 {
-    std::wstring m_key;
+    template<class TT>
+    ExprGenerator<TT> GetChildren(this TT& self){ co_return;}
+};
+
+class IntrinsicValue : public xtd::OneOf<IntrinsicNand>, public DifferentiateNode<IntrinsicValue>
+{
 public:
-    explicit IntrinsicValue(std::wstring key)
-        : m_key(std::move(key))
-    {
-    }
+
+    using xtd::OneOf<IntrinsicNand>::OneOf;
 
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
-        co_return;
-    }
-
-    template<class TT>
-    auto& GetKey(this TT& self)
-    {
-        return self.m_key;
+        return Invoke([](auto& p) {return p.GetChildren(); });
     }
 
 
@@ -752,7 +750,6 @@ public:
     Expression* GetParent() const { return m_parent; }
     void SetParent(Expression* parent) { m_parent = parent; }
 };
-
 class Declaration final : public Node
 {
     xtd::indirect<Expression> m_typeExpression;
@@ -789,7 +786,6 @@ public:
     }
 
 };
-
 class BlockExpression final : public Node
 {
     std::vector<Expression> m_content;
@@ -857,7 +853,6 @@ public:
         co_yield *self.m_falseCase;
     }
 };
-
 class Eval final : public Node
 {
     xtd::indirect<Expression> m_expression;
@@ -1348,10 +1343,37 @@ public:
         m_stack.pop_back();
     }
 };
+
+
+class TypeBuilder
+{
+public:
+    static Type Empty()
+    {
+        return empty_type();
+    }
+
+    static Type Unit()
+    {
+        return unit_type();
+    }
+
+    static Type MakeLikeLambdaType(std::vector<Expression> generics, std::vector<Expression> args, Expression retType)
+    {
+
+    }
+
+    static Type MakeCoroType()
+    {
+
+    }
+
+
+};
+
 class ExpressionReducer
 {
 public:
-
     static Expression Reduce(const Expression& expression, ExecutionContext& context)
     {
         if (const auto* ref = expression.As<RefName>())
@@ -1380,6 +1402,7 @@ public:
 
         return expression;
     }
+
     static Expression ReduceSideEffect(const SideEffect& sf, ExecutionContext& context)
     {
         auto ref = ReduceReference(sf.GetVariable(),context);
@@ -1501,17 +1524,8 @@ public:
         
         if (const auto d = invokation.As<NamedInvokation>())
         {
-            if (const auto p = d->GetCallable().As<Value, IntrinsicValue>())
-            {
-                if (p->GetKey() == L"key1")
-                {
-                }
-                else if (p->GetKey() == L"key2")
-                {
-                }
-            }
-
-
+            if (const auto p = d->GetCallable().As<Value, IntrinsicValue, IntrinsicNand>())
+                return 
 
             return ReduceNamedInvocation(*d, context);
         }
@@ -1584,10 +1598,24 @@ public:
         
         return result;
     }
-    static Expression ReduceValue(const Value& value, ExecutionContext& context)
+    
+    static Expression ReduceLambda(const lambda_value& l, ExecutionContext& context)
     {
 
     }
+
+    static Expression ReduceValue(const Value& value, ExecutionContext& context)
+    {
+        if (const auto lambda = value.As<lambda_value>())
+        {
+            auto generics = lambda->GetGenericParameters() | std::views::transform([&](auto& p) {return Reduce(p, context); }) | std::ranges::to<std::vector>();
+            auto args     = lambda->GetParameters() | std::views::transform([&](auto& p) {return Reduce(p, context); }) | std::ranges::to<std::vector>();
+            auto retType = Reduce(lambda->GetReturnType(), context);
+            const auto lambdaType = TypeBuilder::MakeLikeLambdaType(generics, args, retType);
+            return lambdaType; //function ptr
+        }
+    }
+
     static Expression ReduceReference(const RefName& ref, ExecutionContext& context)
     {
         if (const auto optVariable = context.Find(ref))
@@ -1636,6 +1664,15 @@ public:
             return ReduceLambdaInvocation(*lambda, args, context);
 
         throw std::logic_error("Unsupported callable");
+    }
+    static Expression ReduceIntrinsicInvokation(IntrinsicNand perk, const NamedInvokation& call, ExecutionContext& context)
+    {
+        auto args = call.GetArguments() | std::views::transform([&](const auto& arg) {return Reduce(arg, context); }) | std::ranges::to<std::vector>();
+
+        const auto a1 = args[0].As<Value, BitValue>();
+        const auto a2 = args[1].As<Value, BitValue>();
+
+        return BitValue(not (a1->IsSet() and a2->IsSet()));
     }
     static Expression ReduceIntrinsic(const IntrinsicValue& function,const std::vector<Expression>& args, ExecutionContext& context)
     {

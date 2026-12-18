@@ -408,6 +408,7 @@ public:
 		return xtd::SourceRange::FromLocation(m_location).WithLength(size());
 	}
 };
+
 class EndStatemnet final
 {
 public:
@@ -448,6 +449,8 @@ public:
 		return xtd::SourceRange::FromLocation(m_location).WithLength(2);
 	}
 };
+
+
 class Region final
 {
 public:
@@ -489,6 +492,7 @@ public:
 		return xtd::SourceRange::FromLocation(m_location).WithLength(1);
 	}
 };
+
 class CloseDependent final
 {
 public:
