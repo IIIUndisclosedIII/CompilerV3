@@ -367,12 +367,11 @@ class Value : public xtd::OneOf<UntypedNumeric,
                                 RuntimeAccumulator,
                                 Type,
                                 unit_value,
-                                bit_type,
                                 BitValue,
                                 IntrinsicValue>, public DifferentiateNode<Value>
 {
 public:
-    using xtd::OneOf<UntypedNumeric,lambda_value, value_product, RuntimeAccumulator, Type, unit_value, bit_type, BitValue, IntrinsicValue>::OneOf;
+    using xtd::OneOf<UntypedNumeric,lambda_value, value_product, RuntimeAccumulator, Type, unit_value, BitValue, IntrinsicValue>::OneOf;
 
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
@@ -1484,8 +1483,6 @@ public:
         const auto callable = t.GetCallable();
         const auto args     = t.GetArgs();
 
-
-
     }
     static Expression ReduceNamespaceAccessInvokation(const TypeLevelAccessInvokation& t, ExecutionContext& context)
     {
@@ -1519,6 +1516,18 @@ public:
         
         if (const auto d = invokation.As<NamedInvokation>())
         {
+            if (const auto p = d->GetCallable().As<Value, IntrinsicValue>())
+            {
+                if (p->GetKey() == L"key1")
+                {
+                }
+                else if (p->GetKey() == L"key2")
+                {
+                }
+            }
+
+
+
             return ReduceNamedInvocation(*d, context);
         }
 
@@ -1686,7 +1695,7 @@ public:
 
         if (const auto* number = source.As<Value, UntypedNumeric>())
         {
-            if (target.Is<Value, bit_type>())
+            if (target.Is<Value, Type, bit_type>())
                 return NumericToBit(*number, context);
         }
 
@@ -1713,7 +1722,7 @@ public:
     }
     static std::optional<std::size_t> GetBitSize(const Expression& type)
     {
-        if (type.Is<Value, bit_type>())
+        if (type.Is<Value, Type, bit_type>())
             return 1;
 
         if (const auto* t = type.As<Value, value_product>())

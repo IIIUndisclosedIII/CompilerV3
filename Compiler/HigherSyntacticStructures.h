@@ -238,7 +238,6 @@ public:
 	}
 };
 
-
 template<class Exp>
 class HssLeafExpression : public xtd::OneOf<HssValue, HssListExpression<Exp>, HssBlockExpression<Exp>, HssTupleExpression<Exp>, HssIfExpression<Exp>, HssLambdaExpression<Exp>, HssDependentExpression<Exp>>
 {
