@@ -336,8 +336,9 @@ public:
 };
 
 
-class IntrinsicNand
+class IntrinsicNand : public Node
 {
+public:
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self){ co_return;}
 };
@@ -351,7 +352,7 @@ public:
     template<class TT>
     ExprGenerator<TT> GetChildren(this TT& self)
     {
-        return Invoke([](auto& p) {return p.GetChildren(); });
+        return self.Invoke([](auto& p) {return p.GetChildren(); });
     }
 
 
@@ -952,7 +953,7 @@ public:
     }
 
     Expression::ExecutionPaths EnumeratePaths(ExecutionPaths paths) const
-{
+    {
     if (std::ranges::all_of(paths, &HasReturned))
         return paths;
 
@@ -1344,31 +1345,51 @@ public:
     }
 };
 
-
 class TypeBuilder
 {
+    static std::uint64_t typeid_;
+
 public:
+
+
     static Type Empty()
     {
         return empty_type();
     }
-
     static Type Unit()
     {
         return unit_type();
     }
-
-    static Type MakeLikeLambdaType(std::vector<Expression> generics, std::vector<Expression> args, Expression retType)
+    
+    static Type WithField(Type base, Type type, std::wstring name)
     {
 
     }
 
-    static Type MakeCoroType()
+    static Type With(Type a, std::vector<nsExpression::Expression> declarations)
+    {
+    }
+
+    static Type MakeLambdaLikeType(std::vector<Expression> generics, std::vector<Expression> args, Expression retType)
     {
 
     }
 
+    static Type MakeTupleLikeType(std::span<Type> types, std::span<std::wstring> names)
+    {
+        Type empty = Empty();
+        for (const auto& [t, n] : std::views::zip(types, names))
+        {
+            empty = WithField(empty, t, n);
+        }
 
+        return empty;
+    };
+
+    static Type MakeVariantLikeType(std::span<Expression> elements)
+    {
+
+    }
 };
 
 class ExpressionReducer
@@ -1524,9 +1545,6 @@ public:
         
         if (const auto d = invokation.As<NamedInvokation>())
         {
-            if (const auto p = d->GetCallable().As<Value, IntrinsicValue, IntrinsicNand>())
-                return 
-
             return ReduceNamedInvocation(*d, context);
         }
 
@@ -1553,6 +1571,7 @@ public:
         throw std::logic_error("not impl");
         
     }
+
     static Expression ReduceMemberLookup(const MemberLookupInvokation& call, ExecutionContext& context)
     {
         const auto left = Reduce(call.GetLeft(), context);
@@ -1598,12 +1617,10 @@ public:
         
         return result;
     }
-    
     static Expression ReduceLambda(const lambda_value& l, ExecutionContext& context)
     {
 
     }
-
     static Expression ReduceValue(const Value& value, ExecutionContext& context)
     {
         if (const auto lambda = value.As<lambda_value>())
@@ -1615,7 +1632,6 @@ public:
             return lambdaType; //function ptr
         }
     }
-
     static Expression ReduceReference(const RefName& ref, ExecutionContext& context)
     {
         if (const auto optVariable = context.Find(ref))
@@ -1662,6 +1678,9 @@ public:
 
         if (const auto* lambda = callable.As<Value, lambda_value>())
             return ReduceLambdaInvocation(*lambda, args, context);
+        
+        if (const auto* nand = callable.As<Value, IntrinsicValue, IntrinsicNand>())
+            return ReduceIntrinsicInvokation(*nand, call, context);
 
         throw std::logic_error("Unsupported callable");
     }
@@ -1696,19 +1715,6 @@ public:
         }
 
         return Value(type_product{ .m_entries = entries });
-    }
-    static Expression ReduceNand(const std::vector<Expression>& args, ExecutionContext& context)
-    {
-        if (args.size() != 2)
-            throw std::logic_error("NAND expects two arguments");
-
-        const auto* a = args[0].As<Value, BitValue>();
-        const auto* b = args[1].As<Value, BitValue>();
-
-        if (!a || !b)
-            throw std::logic_error("NAND expects bit values");
-
-        return Value(BitValue(!(a->IsSet() && b->IsSet())));
     }
     static Expression ReduceUnconditionalConversion(const UnconditionalConversionInvokation& call, ExecutionContext& context)
     {
