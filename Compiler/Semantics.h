@@ -335,7 +335,6 @@ public:
     }
 };
 
-
 class IntrinsicNand : public Node
 {
 public:
@@ -670,6 +669,12 @@ class WithInvokation final : public Node
 
 public:
 
+    WithInvokation(xtd::indirect<Expression> left,xtd::indirect<Expression> right)
+        : m_left(left)
+        , m_right(right)
+    {
+    }
+
     template<class TT>
     auto& GetLeft(this TT& self)
     {
@@ -685,10 +690,28 @@ public:
 
 
 };
-class Invokation : public xtd::OneOf<RuntimeUnaryOperatorInvokation, RuntimeBinaryOperatorInvokation, ReturnInvokation, TemplateInvokation, NamedInvokation, TypeLevelAccessInvokation, MemberLookupInvokation, UnconditionalConversionInvokation, AssignmentInvokation>
+class Invokation : public xtd::OneOf<RuntimeUnaryOperatorInvokation,
+                                     RuntimeBinaryOperatorInvokation,
+                                     ReturnInvokation,
+                                     TemplateInvokation,
+                                     NamedInvokation,
+                                     TypeLevelAccessInvokation,
+                                     MemberLookupInvokation, 
+                                     UnconditionalConversionInvokation,
+                                     AssignmentInvokation,
+                                     WithInvokation>
 {
 public:
-    using xtd::OneOf<RuntimeUnaryOperatorInvokation, RuntimeBinaryOperatorInvokation, ReturnInvokation, TemplateInvokation, NamedInvokation, TypeLevelAccessInvokation, MemberLookupInvokation, UnconditionalConversionInvokation, AssignmentInvokation>::OneOf;
+    using xtd::OneOf<RuntimeUnaryOperatorInvokation,
+                     RuntimeBinaryOperatorInvokation,
+                     ReturnInvokation,
+                     TemplateInvokation,
+                     NamedInvokation,
+                     TypeLevelAccessInvokation,
+                     MemberLookupInvokation,
+                     UnconditionalConversionInvokation,
+                     AssignmentInvokation,
+                     WithInvokation>::OneOf;
 
     Expression* GetParent() const
     {
@@ -876,7 +899,6 @@ public:
         co_yield *self.m_expression;
     }
 };
-
 class Expression : public xtd::OneOf<Declaration,
                                      Invokation,
                                      Value,
@@ -1040,7 +1062,6 @@ public:
     std::vector<const Expression*> GetReturnExitedBlocks() const;
 
 };
-
 class Converions
 {
     static nsExpression::Expression FromSemantics(const nsContextFree::ISemantics& s)
@@ -1350,8 +1371,6 @@ class TypeBuilder
     static std::uint64_t typeid_;
 
 public:
-
-
     static Type Empty()
     {
         return empty_type();
@@ -1360,29 +1379,34 @@ public:
     {
         return unit_type();
     }
-    
-    static Type WithField(Type base, Type type, std::wstring name)
-    {
 
+    static Expression WithField(Expression base, Type type, std::wstring name)
+    {
+        Declaration decl(xtd::indirect<Expression>::FromValue(type), name);
+        WithInvokation with(xtd::indirect<Expression>::FromValue(base), xtd::indirect<Expression>::FromValue(type));
+        return Expression(Invokation(with));
     }
 
-    static Type With(Type a, std::vector<nsExpression::Expression> declarations)
+    static Expression WithConstexprFieldAndInit(Expression base, Type type, std::wstring name, Expression value)
     {
+        Declaration decl(xtd::indirect<Expression>::FromValue(type), name);
+        AssignmentInvokation assign (xtd::indirect<Expression>::FromValue(Expression(decl)),xtd::indirect<Expression>::FromValue(Expression(value)));
+        WithInvokation with(xtd::indirect<Expression>::FromValue(base), xtd::indirect<Expression>::FromValue(assign));
+        return Expression(Invokation(with));
     }
 
     static Type MakeLambdaLikeType(std::vector<Expression> generics, std::vector<Expression> args, Expression retType)
     {
-
+        WithConstexprFieldAndInit(Unit(),);
     }
-
-    static Type MakeTupleLikeType(std::span<Type> types, std::span<std::wstring> names)
+    
+    static Expression MakeTupleLikeType(std::span<Type> types, std::span<std::wstring> names)
     {
-        Type empty = Empty();
+        Expression empty = Unit();
         for (const auto& [t, n] : std::views::zip(types, names))
         {
             empty = WithField(empty, t, n);
         }
-
         return empty;
     };
 
@@ -1571,7 +1595,6 @@ public:
         throw std::logic_error("not impl");
         
     }
-
     static Expression ReduceMemberLookup(const MemberLookupInvokation& call, ExecutionContext& context)
     {
         const auto left = Reduce(call.GetLeft(), context);
@@ -1628,7 +1651,7 @@ public:
             auto generics = lambda->GetGenericParameters() | std::views::transform([&](auto& p) {return Reduce(p, context); }) | std::ranges::to<std::vector>();
             auto args     = lambda->GetParameters() | std::views::transform([&](auto& p) {return Reduce(p, context); }) | std::ranges::to<std::vector>();
             auto retType = Reduce(lambda->GetReturnType(), context);
-            const auto lambdaType = TypeBuilder::MakeLikeLambdaType(generics, args, retType);
+            const auto lambdaType = TypeBuilder::MakeLambdaLikeType(generics, args, retType);
             return lambdaType; //function ptr
         }
     }
@@ -1774,5 +1797,11 @@ public:
     }
 };
 
+
+
+class Representation
+{
+
+};
 
 }
